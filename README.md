@@ -52,9 +52,9 @@ python 0xrave.py render configs/tracks/0x001_neon_protocol.yaml
 
 ## Release Catalog
 
-| ID | Track | Subgenre | BPM | Key | Full 24-bit Engine Master | Standalone 16-bit Script |
+| ID | Track | Subgenre | BPM | Key | Watch | Standalone 16-bit Script |
 |---|---|---|---:|---|---|---|
-| `0x001` | **NEON PROTOCOL** | Berlin Dark Techno | 138 | F Phrygian (`43.65 Hz`) | `-9.19 LUFS / -1.20 dBTP` (`seed=2002`) | [`tracks/track_0x001_neon_protocol.py`](tracks/track_0x001_neon_protocol.py) |
+| `0x001` | **NEON PROTOCOL** | Berlin Dark Techno | 138 | F Phrygian (`43.65 Hz`) | [1080p60](https://www.youtube.com/watch?v=exlskznMCQU) · [Short](https://youtube.com/shorts/YpyFPypU-MM) | [`tracks/track_0x001_neon_protocol.py`](tracks/track_0x001_neon_protocol.py) |
 
 ---
 
