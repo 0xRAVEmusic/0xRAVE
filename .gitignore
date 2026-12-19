@@ -10,3 +10,7 @@ assets/fonts/DisplayBlack.ttf
 assets/fonts/DisplayBold.ttf
 brand_kit/
 docs/
+secrets/
+*.client_secret*.json
+client_secret*.json
+youtube_token.json
