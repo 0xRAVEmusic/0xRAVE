@@ -1,0 +1,76 @@
+subgenre: hypnotic_melodic
+bpm: 131
+key: G
+scale: aeolian
+swing: 0.10
+humanize_ms: 2.5
+kick_style: hypnotic
+hat_style: crisp
+shader_biome: lissajous_crt
+accent_hex: "#9D4EDD"
+secondary_hex: "#00F5D4"
+target_lufs: -10.5
+rumble_level: 0.30
+reverb_lp: 5800.0
+reverb_mix: 0.44
+delay_mix: 0.56
+sidechain_depth: 0.72
+perc_pulses: 7
+chord_degrees: [0, 5, 3, 4]
+acid:
+  drive: 1.9
+  pattern: [1,0,1,0, 1,0,0,1, 0,1,0,1, 0,1,0,0]
+  notes:   [0,0,2,0, 4,0,0,2, 0,5,0,4, 0,2,0,0]
+  slides:  [0,0,1,0, 0,0,0,1, 0,1,0,0, 0,1,0,0]
+  accents: [1,0,0,0, 1,0,0,0, 0,1,0,0, 0,0,0,0]
+lead_pattern: [1,0,1,1, 0,1,0,1, 1,0,1,0, 1,0,1,1]
+lead_degrees: [0,0,2,4, 0,7,0,4, 2,0,5,0, 4,0,2,0]
+sections:
+  - name: ORBIT_IN
+    bars: 8
+    layers: [kick_soft, hats, pad, lead]
+    energy: 0.78
+    cutoff_start: 420
+    cutoff_end: 1200
+    res_q: 7.0
+  - name: POLYRHYTHM_RISE
+    bars: 8
+    layers: [kick, bass, hats, perc, acid, lead]
+    energy: 0.90
+    cutoff_start: 750
+    cutoff_end: 1850
+    res_q: 8.5
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_01_TRANCE
+    bars: 16
+    layers: [kick, bass, hats, clap, perc, acid, lead, pad]
+    energy: 1.0
+    cutoff_start: 1200
+    cutoff_end: 2400
+    res_q: 9.0
+    crash_in: true
+  - name: ZERO_GRAVITY
+    bars: 8
+    layers: [pad, lead, stab]
+    energy: 0.82
+    cutoff_start: 550
+    cutoff_end: 3400
+    res_q: 8.5
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_02_HORIZON
+    bars: 16
+    layers: [kick, bass, hats, clap, ride, perc, acid, lead, pad]
+    energy: 1.0
+    cutoff_start: 1600
+    cutoff_end: 2900
+    res_q: 9.5
+    crash_in: true
+  - name: DRIFT_OUT
+    bars: 8
+    layers: [kick_soft, pad, lead]
+    energy: 0.65
+    cutoff_start: 1400
+    cutoff_end: 350
+    res_q: 6.0

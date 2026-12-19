@@ -1,0 +1,78 @@
+subgenre: industrial_hard
+bpm: 150
+key: E
+scale: locrian
+swing: 0.03
+humanize_ms: 1.2
+kick_style: industrial
+hat_style: industrial
+shader_biome: brutalist_matrix
+accent_hex: "#FFB800"
+secondary_hex: "#FF3B00"
+target_lufs: -9.5
+rumble_level: 0.50
+reverb_lp: 3800.0
+reverb_mix: 0.36
+delay_mix: 0.42
+sidechain_depth: 0.86
+perc_pulses: 7
+chord_degrees: [0, 1, 0, 4]
+acid:
+  drive: 3.5
+  pattern: [1,0,1,1, 0,1,1,0, 1,0,1,0, 1,1,0,1]
+  notes:   [0,0,1,0, 0,3,1,0, 0,0,4,0, 1,0,0,2]
+  slides:  [0,0,1,0, 0,1,0,0, 0,0,1,0, 0,1,0,0]
+  accents: [1,0,1,0, 0,0,1,0, 1,0,1,0, 1,0,0,1]
+lead_pattern: [1,0,0,1, 0,0,1,0, 0,1,0,0, 1,0,0,0]
+lead_degrees: [0,0,0,1, 0,0,4,0, 0,1,0,0, 3,0,0,0]
+sections:
+  - name: IRON_START
+    bars: 4
+    layers: [kick, rumble, perc]
+    energy: 0.92
+    cutoff_start: 800
+    cutoff_end: 1400
+    res_q: 9.5
+  - name: MACHINE_BUILD
+    bars: 8
+    layers: [kick, rumble, hats, clap, perc, acid]
+    energy: 0.98
+    cutoff_start: 700
+    cutoff_end: 2600
+    res_q: 12.5
+    snare_roll: true
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_01_SCHRANZ
+    bars: 16
+    layers: [kick, rumble, hats, clap, ride, perc, acid, stab]
+    energy: 1.0
+    cutoff_start: 1800
+    cutoff_end: 2700
+    res_q: 12.0
+    crash_in: true
+  - name: CONCRETE_VOID
+    bars: 8
+    layers: [pad, perc, acid]
+    energy: 0.82
+    cutoff_start: 400
+    cutoff_end: 3000
+    res_q: 13.0
+    snare_roll: true
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_02_OVERLOAD
+    bars: 16
+    layers: [kick, rumble, hats, clap, ride, perc, acid, stab, lead, laser]
+    energy: 1.0
+    cutoff_start: 2200
+    cutoff_end: 3400
+    res_q: 13.0
+    crash_in: true
+  - name: SHUTDOWN
+    bars: 4
+    layers: [kick, rumble, hats]
+    energy: 0.70
+    cutoff_start: 1100
+    cutoff_end: 320
+    res_q: 7.0

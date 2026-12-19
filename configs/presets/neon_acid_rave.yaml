@@ -1,0 +1,78 @@
+subgenre: neon_acid_rave
+bpm: 142
+key: A
+scale: minor
+swing: 0.04
+humanize_ms: 1.5
+kick_style: rave
+hat_style: "909"
+shader_biome: cyber_grid_terrain
+accent_hex: "#39FF14"
+secondary_hex: "#FF007F"
+target_lufs: -9.8
+rumble_level: 0.22
+reverb_lp: 6200.0
+reverb_mix: 0.38
+delay_mix: 0.50
+sidechain_depth: 0.84
+perc_pulses: 6
+chord_degrees: [0, 5, 2, 6]
+acid:
+  drive: 2.9
+  pattern: [1,1,0,1, 1,0,1,1, 1,0,1,1, 1,1,0,1]
+  notes:   [0,7,0,2, 5,0,3,7, 0,0,7,5, 3,2,0,4]
+  slides:  [0,1,0,0, 1,0,0,1, 0,0,1,0, 0,1,0,1]
+  accents: [1,0,0,1, 0,0,1,0, 1,0,1,0, 0,1,0,1]
+lead_pattern: [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,0]
+lead_degrees: [4,0,7,0, 6,0,4,2, 3,0,4,0, 2,0,0,0]
+sections:
+  - name: IGNITION
+    bars: 8
+    layers: [kick, bass, hats, laser]
+    energy: 0.90
+    cutoff_start: 900
+    cutoff_end: 1400
+    res_q: 9.0
+  - name: ACID_SURGE
+    bars: 8
+    layers: [kick, bass, hats, clap, acid, stab]
+    energy: 0.96
+    cutoff_start: 600
+    cutoff_end: 2400
+    res_q: 12.0
+    snare_roll: true
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_01_ACID
+    bars: 16
+    layers: [kick, bass, hats, clap, ride, perc, acid, stab, laser]
+    energy: 1.0
+    cutoff_start: 1600
+    cutoff_end: 2500
+    res_q: 12.0
+    crash_in: true
+  - name: EUPHORIC_BREAK
+    bars: 12
+    layers: [pad, lead]
+    energy: 0.88
+    cutoff_start: 550
+    cutoff_end: 4400
+    res_q: 10.0
+    snare_roll: true
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_02_OVERDRIVE
+    bars: 16
+    layers: [kick, bass, hats, clap, ride, perc, acid, lead, pad, laser]
+    energy: 1.0
+    cutoff_start: 2200
+    cutoff_end: 3200
+    res_q: 11.5
+    crash_in: true
+  - name: OUTRO_LASER
+    bars: 8
+    layers: [kick, bass, hats, acid]
+    energy: 0.72
+    cutoff_start: 1500
+    cutoff_end: 400
+    res_q: 8.0

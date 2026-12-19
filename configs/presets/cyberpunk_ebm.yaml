@@ -1,0 +1,77 @@
+subgenre: cyberpunk_ebm
+bpm: 128
+key: D
+scale: dorian
+swing: 0.08
+humanize_ms: 2.2
+kick_style: cyberpunk
+hat_style: crisp
+shader_biome: voronoi_plasma
+accent_hex: "#00F0FF"
+secondary_hex: "#FF00AA"
+target_lufs: -10.2
+rumble_level: 0.25
+reverb_lp: 5000.0
+reverb_mix: 0.35
+delay_mix: 0.48
+sidechain_depth: 0.76
+perc_pulses: 5
+chord_degrees: [0, 3, 5, 4]
+acid:
+  drive: 2.6
+  pattern: [1,0,0,1, 0,1,0,1, 1,0,1,0, 0,1,1,0]
+  notes:   [0,0,0,2, 0,4,0,3, 0,0,5,0, 0,3,2,0]
+  slides:  [0,0,0,1, 0,0,0,1, 0,0,1,0, 0,1,0,0]
+  accents: [1,0,0,1, 0,0,0,1, 1,0,0,0, 0,1,0,0]
+lead_pattern: [1,0,1,0, 0,1,0,1, 1,0,0,1, 0,1,0,0]
+lead_degrees: [0,0,2,0, 0,4,0,5, 4,0,0,2, 0,0,0,0]
+sections:
+  - name: BOOT_SEQUENCE
+    bars: 8
+    layers: [kick_soft, bass, hats, pad]
+    energy: 0.82
+    cutoff_start: 400
+    cutoff_end: 1100
+    res_q: 7.5
+  - name: NEURAL_DRIVE
+    bars: 8
+    layers: [kick, bass, hats, clap, acid, stab]
+    energy: 0.94
+    cutoff_start: 700
+    cutoff_end: 1850
+    res_q: 10.0
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_01_CHROME
+    bars: 16
+    layers: [kick, bass, hats, clap, perc, acid, lead, stab]
+    energy: 1.0
+    cutoff_start: 1350
+    cutoff_end: 2250
+    res_q: 10.5
+    crash_in: true
+  - name: CYBER_DRIFT
+    bars: 8
+    layers: [pad, lead, stab]
+    energy: 0.80
+    cutoff_start: 500
+    cutoff_end: 2900
+    res_q: 9.5
+    snare_roll: true
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_02_MAINFRAME
+    bars: 16
+    layers: [kick, bass, hats, clap, ride, perc, acid, lead, pad, laser]
+    energy: 1.0
+    cutoff_start: 1700
+    cutoff_end: 2700
+    res_q: 11.0
+    crash_in: true
+  - name: LOGOUT
+    bars: 6
+    layers: [kick_soft, bass, pad]
+    energy: 0.68
+    cutoff_start: 1200
+    cutoff_end: 340
+    res_q: 6.0

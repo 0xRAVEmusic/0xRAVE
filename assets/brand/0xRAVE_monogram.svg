@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="64" fill="#06060A"/>
+  <rect x="28" y="28" width="456" height="456" rx="44" fill="none" stroke="#FF1E42" stroke-width="10"/>
+  <path d="M96 140 L96 96 L140 96 M372 96 L416 96 L416 140 M96 372 L96 416 L140 416 M372 416 L416 416 L416 372"
+        fill="none" stroke="#00F0FF" stroke-width="8" stroke-linecap="square"/>
+  <text x="256" y="295" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="900" font-size="195" fill="#EAEAF0">
+    <tspan fill="#FF1E42">0</tspan>x
+  </text>
+  <text x="256" y="388" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-weight="700" font-size="44" letter-spacing="14" fill="#00F0FF">
+    RAVE
+  </text>
+</svg>

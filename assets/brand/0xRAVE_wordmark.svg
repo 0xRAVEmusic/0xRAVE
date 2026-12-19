@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" width="800" height="220">
+  <rect width="800" height="220" fill="#06060A"/>
+  <rect x="16" y="16" width="768" height="188" fill="none" stroke="#FF1E42" stroke-width="3" opacity="0.6"/>
+  <text x="56" y="142" font-family="JetBrains Mono, Consolas, monospace" font-weight="800" font-size="112" letter-spacing="8" fill="#EAEAF0">
+    <tspan fill="#FF1E42">0x</tspan>RAVE
+  </text>
+  <text x="62" y="182" font-family="JetBrains Mono, Consolas, monospace" font-weight="600" font-size="20" letter-spacing="6" fill="#9AA0B4">
+    ALGORITHMIC TECHNO // PURE PYTHON DSP
+  </text>
+</svg>

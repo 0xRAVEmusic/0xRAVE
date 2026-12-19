@@ -1,0 +1,84 @@
+subgenre: berlin_dark
+bpm: 134
+key: F
+scale: phrygian
+swing: 0.05
+humanize_ms: 1.8
+kick_style: berlin
+hat_style: "909"
+shader_biome: raymarch_warehouse
+accent_hex: "#FF1E42"
+secondary_hex: "#FF7090"
+target_lufs: -10.2
+rumble_level: 0.44
+reverb_lp: 3200.0
+reverb_mix: 0.34
+delay_mix: 0.44
+sidechain_depth: 0.80
+perc_pulses: 5
+chord_degrees: [0, 0, 1, 0]
+acid:
+  drive: 2.3
+  pattern: [1,0,1,0, 0,1,0,1, 1,0,0,1, 0,1,1,0]
+  notes:   [0,0,1,0, 0,3,0,2, 0,0,0,5, 0,3,1,0]
+  slides:  [0,0,1,0, 0,0,0,1, 0,0,0,1, 0,1,0,0]
+  accents: [1,0,0,0, 0,1,0,0, 0,0,0,1, 0,0,1,0]
+lead_pattern: [0,0,0,1, 0,0,0,0, 0,0,1,0, 0,0,0,0]
+lead_degrees: [0,0,0,4, 0,0,0,0, 0,0,1,0, 0,0,0,0]
+sections:
+  - name: INTRO_WAREHOUSE
+    bars: 8
+    layers: [kick_soft, rumble, hats]
+    energy: 0.78
+    cutoff_start: 420
+    cutoff_end: 820
+    res_q: 7.5
+  - name: GROOVE_LOCK
+    bars: 8
+    layers: [kick, rumble, hats, stab]
+    energy: 0.90
+    cutoff_start: 750
+    cutoff_end: 1150
+    res_q: 8.5
+  - name: ACID_BUILD
+    bars: 8
+    layers: [kick, rumble, hats, clap, acid, stab]
+    energy: 0.96
+    cutoff_start: 420
+    cutoff_end: 1800
+    res_q: 11.0
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_01_BERGHAIN
+    bars: 16
+    layers: [kick, rumble, hats, clap, perc, acid, stab, ride]
+    energy: 1.0
+    cutoff_start: 1150
+    cutoff_end: 1750
+    res_q: 10.5
+    crash_in: true
+  - name: DARK_BREAKDOWN
+    bars: 8
+    layers: [pad, stab, acid]
+    energy: 0.85
+    cutoff_start: 380
+    cutoff_end: 2300
+    res_q: 12.0
+    snare_roll: true
+    riser: true
+    vacuum_last_beats: 2
+  - name: DROP_02_PEAK
+    bars: 12
+    layers: [kick, rumble, hats, clap, perc, ride, acid, stab, lead]
+    energy: 1.0
+    cutoff_start: 1650
+    cutoff_end: 2150
+    res_q: 11.5
+    crash_in: true
+  - name: OUTRO_FADE
+    bars: 6
+    layers: [kick_soft, rumble, hats]
+    energy: 0.65
+    cutoff_start: 900
+    cutoff_end: 320
+    res_q: 6.5

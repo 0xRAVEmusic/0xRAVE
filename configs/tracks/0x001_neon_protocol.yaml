@@ -1,0 +1,204 @@
+# 0xRAVE Official Debut Release #0x001 — NEON PROTOCOL (Flagship 120-Bar Berlin Dark Industrial Weapon)
+track_id: "0x001"
+title: "NEON PROTOCOL"
+subgenre: berlin_dark
+bpm: 138
+key: F
+scale: phrygian
+swing: 0.22
+humanize_ms: 8.0
+seed: 2002
+kick_style: berlin
+hat_style: "909"
+shader_biome: raymarch_warehouse
+accent_hex: "#FF3E20"
+secondary_hex: "#FFB224"
+target_lufs: -9.20
+rumble_level: 0.275
+reverb_lp: 5200.0
+reverb_mix: 0.32
+delay_mix: 0.36
+sidechain_depth: 0.98
+perc_pulses: 5
+sonic_tag_youtube: false
+short_drop_sec: 6.96
+short_platform: "yt_shorts"
+short_hook_title: "NO ABLETON. JUST PYTHON."
+short_build_title: "KILLING KICK · 303 FILTER SWEEP"
+short_drop_title: "PURE PYTHON. 0% AI AUDIO."
+github_repo_url: "https://github.com/0xRAVEmusic/0xRAVE"
+technical_note: >-
+  Synthesized 100% in pure Python + Numba using PolyBLEP oscillators, asymmetric pre-filter diode
+  saturation (`diode_sat`) into a 4x-oversampled 4-pole TPT nonlinear ladder (64-step 2x32-step A/B
+  F-Phrygian dark acid), a 5-voice wavefolded industrial metallic brass hoover (`hoover_wavefold`),
+  F1 (43.65 Hz) mono-locked Berlin warehouse kick and HPF-swept sub rumble (<120 Hz) with 3ms
+  lookahead sidechain, 58% MPC 16th-note swing with alternating laid-back clap pocket and 14-step
+  polymetric metallic percussion, 24-mode bronze cymbals and 16-mode forged steel anvils, 8-channel
+  modulated Hadamard FDN reverb, and pure-Numba 4x-oversampled (192 kHz) true-peak limiting on a 48 kHz / 24-bit master.
+
+chord_degrees: [0, 1, 0, 4]
+acid:
+  drive: 3.05
+  square_mix: 0.32
+  # Iconic 64-step (4-bar A-A-A-B) F-Phrygian 303 Earworm Hook with accented octave/fifth leaps & 28% expressive 303 glides
+  pattern: [
+    1,0,0,1, 0,0,1,0, 0,0,1,1, 0,0,0,0,
+    1,0,0,1, 0,0,0,1, 0,0,1,0, 0,0,1,0,
+    1,0,0,1, 0,0,1,0, 0,0,1,1, 0,0,0,0,
+    1,0,0,1, 0,0,1,1, 0,0,1,0, 1,0,0,0,
+  ]
+  notes: [
+    0,0,0,7, 0,0,4,0, 0,0,1,0, 0,0,0,0,
+    0,0,0,7, 0,0,0,5, 0,0,4,0, 0,0,1,0,
+    0,0,0,7, 0,0,8,0, 0,0,7,4, 0,0,0,0,
+    7,0,0,5, 0,0,4,1, 0,0,0,0, 7,0,0,0,
+  ]
+  slides: [
+    0,0,0,1, 0,0,1,0, 0,0,0,1, 0,0,0,0,
+    0,0,0,1, 0,0,0,1, 0,0,1,0, 0,0,0,0,
+    0,0,0,1, 0,0,1,0, 0,0,0,1, 0,0,0,0,
+    0,0,0,1, 0,0,1,0, 0,0,1,0, 1,0,0,0,
+  ]
+  accents: [
+    1,0,0,1, 0,0,1,0, 0,0,0,0, 0,0,0,0,
+    1,0,0,1, 0,0,0,1, 0,0,0,0, 0,0,1,0,
+    1,0,0,1, 0,0,1,0, 0,0,0,1, 0,0,0,0,
+    1,0,0,1, 0,0,0,1, 0,0,0,0, 1,0,0,0,
+  ]
+  # 64-step B-section peak acid earworm: F-C-Db-F octave leaps + Phrygian glides
+  pattern_b: [
+    1,0,0,1, 0,0,1,0, 0,0,0,1, 0,0,1,0,
+    1,0,0,1, 0,0,0,1, 0,0,1,0, 0,0,0,0,
+    1,0,0,1, 0,0,1,0, 0,1,0,0, 1,0,0,0,
+    1,0,0,1, 0,0,0,1, 0,0,1,0, 1,0,1,0,
+  ]
+  notes_b: [
+    0,0,0,7, 0,0,8,0, 0,0,0,7, 0,0,4,0,
+    0,0,0,7, 0,0,0,5, 0,0,4,0, 0,0,0,0,
+    7,0,0,11, 0,0,8,0, 0,7,0,0, 4,0,0,0,
+    0,0,0,7, 0,0,0,5, 0,0,4,0, 1,0,0,0,
+  ]
+  slides_b: [
+    0,0,0,1, 0,0,0,0, 0,0,0,1, 0,0,1,0,
+    0,0,0,1, 0,0,0,1, 0,0,0,0, 0,0,0,0,
+    0,0,0,1, 0,0,1,0, 0,1,0,0, 0,0,0,0,
+    0,0,0,1, 0,0,0,1, 0,0,1,0, 1,0,0,0,
+  ]
+  accents_b: [
+    1,0,0,1, 0,0,1,0, 0,0,0,1, 0,0,0,0,
+    1,0,0,1, 0,0,0,1, 0,0,0,0, 0,0,0,0,
+    1,0,0,1, 0,0,1,0, 0,0,0,0, 1,0,0,0,
+    1,0,0,1, 0,0,0,1, 0,0,1,0, 0,0,1,0,
+  ]
+
+lead_pattern:   [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,1,0,0]
+lead_degrees:   [0,0,0,0, 0,0,1,0, 0,0,4,0, 0,1,0,0]
+lead_degrees_b: [7,0,0,0, 0,0,8,0, 0,0,7,0, 0,4,0,0]
+
+sections:
+  # 120-BAR CLUB DJ + YOUTUBE DEBUT WEAPON (16+8+32+16+32+16)
+  - name: INIT_KICK_SUB
+    chapter_label: "Pure Python Kick + Sub Ignition"
+    bars: 16
+    layers: [kick, rumble, bass, hats]
+    energy: 0.72
+    cutoff_start: 420
+    cutoff_end: 820
+    res_q: 3.4
+  # 8-bar Explosive Tension Build: Bars 1-4 HPF sweep + Bars 5-8 full kickless build + 2-beat silence cliff
+  - name: ACID_BUILD
+    chapter_label: "303 Acid Filter Build"
+    bars: 8
+    layers: [kick, rumble, bass, hats, clap, acid, stab]
+    energy: 0.86
+    cutoff_start: 380
+    cutoff_end: 1850
+    res_q: 4.3
+    industrial_fill: true
+    fill_bars: 4
+    mute_kick_last_bars: 4
+    riser: true
+    hpf_sweep: true
+    vacuum_last_beats: 2
+  # 32-bar Drop 1: Part A Singing F-Phrygian 303 Acid Hook -> Bar 15 Turnaround -> Part B Forged Anvil & Iron Chord
+  - name: DROP_01_NEON_CORE
+    chapter_label: "Drop 1 — 303 Acid Lock"
+    bars: 32
+    layers: [kick, rumble, bass, hats, clap, ride, perc, acid, stab, anvil, iron_chord]
+    energy: 1.02
+    cutoff_start: 840
+    cutoff_end: 1920
+    res_q: 4.2
+    crash_in: true
+  # 16-bar Dark Warehouse Breakdown
+  - name: BREAKDOWN_NEON_DRONE
+    chapter_label: "Dark Warehouse Breakdown"
+    bars: 16
+    layers: [acid_rev, drone, pad, stab]
+    energy: 0.80
+    cutoff_start: 680
+    cutoff_end: 2250
+    res_q: 3.8
+    industrial_fill: true
+    fill_bars: 4
+    riser: true
+    vacuum_last_beats: 2
+  # 32-bar Peak Drop 2: Immediate Bright Wavefold Hoover Anthem on Beat 1 + Bar-16 Fakeout -> Final Climax
+  - name: DROP_02_PEAK_PROTOCOL
+    chapter_label: "Drop 2 — Wavefold Hoover"
+    bars: 32
+    layers: [kick, rumble, bass, hats, clap, ride, perc, anvil, acid, iron_chord, lead]
+    energy: 1.01
+    cutoff_start: 1180
+    cutoff_end: 2150
+    res_q: 4.2
+    crash_in: true
+    kick_fakeout_bar: 15
+  # 16-bar Clean Key-Neutral Club DJ Strip-Down Outro (smooth 4-bar exponential fade-out)
+  - name: OUTRO_FADE
+    chapter_label: "3AM Warehouse Outro"
+    bars: 16
+    layers: [kick, rumble, bass, hats, ride, perc]
+    energy: 0.84
+    cutoff_start: 1080
+    cutoff_end: 380
+    res_q: 1.8
+
+short_sections:
+  # SYMMETRICAL 8-BAR DANCEFLOOR HOOK (1 + 1 + 2 + 4 = 13.913s SEAMLESS LOOP)
+  - name: LAYER_01_KICK_SUB
+    bars: 1
+    layers: [kick, rumble, bass, hats]
+    energy: 0.86
+    cutoff_start: 520
+    cutoff_end: 820
+    res_q: 3.4
+  - name: LAYER_02_NEON_RIFF
+    bars: 1
+    layers: [kick, rumble, bass, hats, clap, perc, acid]
+    energy: 0.86
+    cutoff_start: 560
+    cutoff_end: 980
+    res_q: 3.8
+  - name: LAYER_03_BUILD
+    bars: 2
+    layers: [hats, pad, stab, acid]
+    energy: 0.94
+    cutoff_start: 480
+    cutoff_end: 1720
+    res_q: 3.8
+    industrial_fill: true
+    fill_bars: 2
+    riser: true
+    hpf_sweep: true
+    vacuum_last_beats: 1
+  - name: LAYER_04_DROP
+    bars: 4
+    layers: [kick, rumble, bass, hats, clap, ride, perc, anvil, acid, iron_chord, lead]
+    energy: 1.02
+    cutoff_start: 880
+    cutoff_end: 1780
+    res_q: 4.0
+    crash_in: true
+    short_turnaround_bar: 3
+    seamless_loop: true

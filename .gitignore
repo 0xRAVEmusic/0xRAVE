@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+renders/
+catalog.sqlite
+catalog.sqlite-shm
+catalog.sqlite-wal
+.pytest_cache/
+assets/fonts/DisplayBlack.ttf
+assets/fonts/DisplayBold.ttf
+brand_kit/
+docs/

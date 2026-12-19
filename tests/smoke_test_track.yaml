@@ -1,0 +1,58 @@
+# Synthetic Infrastructure Verification Spec (NOT a channel release — system pipeline test only)
+track_id: "0xTEST"
+title: "SYSTEM SMOKE TEST"
+subgenre: neon_acid_rave
+bpm: 142
+key: A
+scale: minor
+seed: 909
+shader_biome: cyber_grid_terrain
+short_hook_title: "0xRAVE PIPELINE TEST 142 BPM"
+sonic_tag_youtube: true
+sections:
+  - name: TEST_BUILD
+    bars: 4
+    layers: [kick, bass, hats, acid]
+    energy: 0.92
+    cutoff_start: 600
+    cutoff_end: 2200
+    res_q: 11.0
+    snare_roll: true
+    riser: true
+    vacuum_last_beats: 2
+  - name: TEST_DROP
+    bars: 4
+    layers: [kick, bass, hats, clap, ride, acid, lead, pad, laser]
+    energy: 1.0
+    cutoff_start: 2000
+    cutoff_end: 2800
+    res_q: 11.5
+    crash_in: true
+short_sections:
+  - name: STEP_01_KICK
+    bars: 1
+    layers: [kick, hats]
+    energy: 0.88
+    cutoff_start: 700
+    cutoff_end: 900
+    res_q: 8.0
+    code_hint: "kick = synth_kick(style='rave', bpm=142)"
+  - name: STEP_02_BUILD
+    bars: 2
+    layers: [kick, bass, hats, acid]
+    energy: 0.96
+    cutoff_start: 600
+    cutoff_end: 2600
+    res_q: 12.0
+    snare_roll: true
+    vacuum_last_beats: 2
+    code_hint: "acid = tb303_slide(cutoff=600->2600, Q=12.0)"
+  - name: STEP_03_DROP
+    bars: 3
+    layers: [kick, bass, hats, clap, ride, acid, lead, pad]
+    energy: 1.0
+    cutoff_start: 2200
+    cutoff_end: 3000
+    res_q: 11.5
+    crash_in: true
+    code_hint: "master = pedalboard_limit(mix(), lufs=-10.0)"
