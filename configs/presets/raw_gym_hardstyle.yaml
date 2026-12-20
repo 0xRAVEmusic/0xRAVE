@@ -1,0 +1,165 @@
+# 0xRAVE v6.0 Reusable Subgenre Preset: Raw Gym Hardstyle / Hard Techno
+# Single-center configuration: inherit `preset: "raw_gym_hardstyle"` in any track YAML
+# and override only BPM, key/scale, patterns, rack knobs, or section timeline!
+subgenre: "raw_gym_hardstyle"
+bpm: 152
+key: "E"
+scale: "harmonic_minor"
+swing: 0.17
+target_lufs: -9.1
+
+visual:
+  biome: "brutalist_matrix"
+  palette: ["#B8FF00", "#00E5FF"]
+  hud_layout: "split_telemetry_v2"
+  thumb_strategy: "split_ab_v2"
+  telemetry_slots:
+    kick: "kick"
+    bass: "bass"
+    acid: "screech"
+    lead: "anthem"
+
+mastering:
+  profile: "raw_hard"
+  target_lufs: -9.1
+  ceiling_dbtp: -1.15
+  stereo_width: 1.04
+
+rack:
+  kick:
+    module: "raw_tok_kick"
+    drive: 3.1
+    tok_hz: 840.0
+    sub_decay_ms: 175.0
+    switch_module: "gated_zaag_kick"
+    switch_drive: 3.3
+    switch_tail_ms: 145.0
+    gain: 0.78
+  bass:
+    module: "reverse_bass"
+    drive: 2.45
+    bounce: 0.88
+    sub_cut_hz: 130.0
+    gain: 0.54
+  drums:
+    module: "industrial_kit"
+    groove: "raw_offbeat_push"
+    hat_brightness: 0.90
+    clank_amount: 0.70
+    gain: 1.55
+  screech:
+    module: "screech_lead"
+    pattern: "hook_riff"
+    pitch_bend_st: 5.5
+    drive: 2.8
+    gain: 1.48
+  anthem:
+    module: "supersaw_unison"
+    chords_pattern: "anthem_chords"
+    melody_pattern: "anthem_melody"
+    voices: 9
+    detune_cents: 28.0
+    stereo_width: 0.86
+    gain: 1.78
+  piano:
+    module: "dark_pluck_piano"
+    pattern: "anthem_chords"
+    gain: 1.45
+  fx:
+    module: "stadium_riser"
+    riser_bars: 4
+    gain: 1.50
+
+patterns:
+  hook_riff: |
+    0 - - . . . 0 . 3~4 - . . 0! . . .
+    . . 5 - . . 4 . 3 - . . 0 - . .
+    0 - - . . . 3 . 6~7 - . . 5! . . .
+    . . 7 . 5 . 4~3 - . . . . . . .
+  anthem_chords: [[0, 2, 4], [5, 7, 9], [3, 5, 7], [4, 6, 8]]
+  anthem_melody: |
+    7 - - - . . 8 - 7 - - . 5 - 4 -
+    3 - - - . . 4 - 5 - - - . . . .
+    7 - - - . . 9 - 8 - - . 7 - 5 -
+    4 - - - . . 3 - 2 - - - . . . .
+
+sections:
+  - name: "RAW_INTRO"
+    chapter_label: "152 BPM Raw Kick & Reverse Bass"
+    bars: 16
+    use: ["kick", "bass", "drums"]
+    energy: 0.80
+    cutoff: [420, 960]
+  - name: "PRE_DROP_BUILD"
+    chapter_label: "Build 1 — Screech & Snare Roll"
+    bars: 8
+    use: ["drums", "screech", "anthem", "fx"]
+    energy: 0.88
+    cutoff: [450, 2850]
+    hpf_sweep: [38, 250]
+    riser_last_bars: 4
+    vacuum_beats: 2
+  - name: "DROP_1_RAW_IRON"
+    chapter_label: "Drop 1 — Raw Tok Kick & Screech"
+    bars: 16
+    use: ["kick", "bass", "drums", "screech", "fx"]
+    energy: 1.00
+    cutoff: [1250, 2600]
+    cutout_bar: 8
+  - name: "BREAKDOWN_VAULT"
+    chapter_label: "Pure-Python Felt Piano Breakdown"
+    bars: 16
+    use: ["piano", "anthem", "fx"]
+    energy: 0.44
+    cutoff: [340, 1450]
+    riser_last_bars: 4
+  - name: "PRE_DROP_BUILD_2"
+    chapter_label: "Build 2 — Filter Sweep to Anthem"
+    bars: 8
+    use: ["piano", "drums", "screech", "anthem", "fx"]
+    energy: 0.90
+    cutoff: [620, 3150]
+    hpf_sweep: [35, 265]
+    riser_last_bars: 4
+    vacuum_beats: 2
+  - name: "DROP_2_OVERLOAD"
+    chapter_label: "Drop 2 — 9-Voice Supersaw Anthem"
+    bars: 32
+    use: ["kick", "bass", "drums", "screech", "anthem", "fx"]
+    energy: 1.00
+    cutoff: [1550, 3400]
+    fakeout_bar: 15
+    kick_switch_after: 16
+  - name: "OUTRO_SHUTDOWN"
+    chapter_label: "DJ Sub-Bass Cooldown"
+    bars: 16
+    use: ["kick", "bass", "drums"]
+    energy: 0.72
+    cutoff: [1200, 340]
+    fade_last_bars: 4
+
+short_sections:
+  - name: "LAYER_01_RAW_KICK"
+    bars: 1
+    use: ["kick", "bass"]
+    energy: 0.90
+    cutoff: [2600, 3400]
+  - name: "LAYER_02_SCREECH"
+    bars: 1
+    use: ["kick", "bass", "drums", "screech"]
+    energy: 0.88
+    cutoff: [1100, 1850]
+  - name: "LAYER_03_BUILD"
+    bars: 2
+    use: ["drums", "screech", "anthem", "fx"]
+    energy: 0.91
+    cutoff: [540, 2850]
+    riser_last_bars: 2
+    vacuum_beats: 1
+  - name: "LAYER_04_DROP"
+    bars: 8
+    use: ["kick", "bass", "drums", "screech", "anthem", "fx"]
+    energy: 1.00
+    cutoff: [1650, 3300]
+    kick_switch_after: 4
+    seamless_loop: true

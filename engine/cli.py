@@ -431,6 +431,19 @@ def main(argv=None) -> int:
     p_jrec.add_argument("--round", dest="rev_round", type=int, default=1)
     p_jrec.add_argument("--no-db", action="store_true", help="Skip updating catalog.sqlite (for testing)")
 
+    p_yta = sub.add_parser("yt-auth", help="Authorize YouTube Data API v3 OAuth2 & verify 0xRAVE channel lock")
+    p_yta.add_argument("--force", action="store_true", help="Force fresh browser OAuth consent")
+
+    p_pub = sub.add_parser("publish", help="Upload Long & Short videos to 0xRAVE via YouTube Data API v3")
+    p_pub.add_argument("render_dir", type=Path)
+    p_pub.add_argument("--mode", choices=("long", "short", "both"), default="both")
+    p_pub.add_argument("--privacy", choices=("unlisted", "private", "public"), default="unlisted")
+    p_pub.add_argument("--publish-at", dest="publish_at", type=str, default=None, help="ISO-8601 UTC schedule e.g. 2026-12-20T18:00:00Z")
+    p_pub.add_argument("--thumbnail", choices=("A", "B"), default="A")
+    p_pub.add_argument("--playlist-id", dest="playlist_id", type=str, default="PLKZmfKX0-Fyw")
+    p_pub.add_argument("--post-comment", dest="post_comment", action="store_true")
+    p_pub.add_argument("--dry-run", dest="dry_run", action="store_true")
+
     args = parser.parse_args(argv)
 
     if args.cmd == "doctor":
@@ -525,6 +538,27 @@ def main(argv=None) -> int:
         vc = {"PUBLISH": "bold green", "REVISE": "bold yellow", "REJECT": "bold red"}[v]
         console.print(f"[{vc}]JURY VERDICT: {v}[/{vc}] | Weighted: {report['weighted_score']:.2f}/10 | {report['reason']}")
         return 0 if v == "PUBLISH" else (1 if v == "REVISE" else 2)
+    if args.cmd == "yt-auth":
+        from .packaging.youtube_publisher import get_youtube_service
+        _, ch_info = get_youtube_service(root, force_reauth=args.force)
+        console.print(f"[bold green]YouTube OAuth Verified & Channel-Locked:[/bold green] {ch_info['title']} ({ch_info['custom_url']}, ID={ch_info['channel_id']})")
+        return 0
+    if args.cmd == "publish":
+        from .packaging.youtube_publisher import publish_render_dir
+        res = publish_render_dir(
+            root=root,
+            render_dir=args.render_dir,
+            mode=args.mode,
+            privacy=args.privacy,
+            publish_at=args.publish_at,
+            thumbnail_choice=args.thumbnail,
+            playlist_id=args.playlist_id,
+            post_comment=args.post_comment,
+            dry_run=args.dry_run,
+            on_log=lambda m: console.print(f"[cyan][YT-API][/cyan] {m}"),
+        )
+        console.print_json(data=res)
+        return 0
     if args.cmd == "cleanup":
         cmd_cleanup(root, args.older_than)
         return 0

@@ -1,0 +1,145 @@
+# 0x002 — BRUTE FORCE (0xRAVE v6.0 Modular Rack Architecture)
+# Single-center configuration inheriting `raw_gym_hardstyle` preset:
+#   - 152 BPM E Harmonic Minor (41.20 Hz sub root)
+#   - Raw Tok Kick -> Bar-16 Gated Zaag Kick Switch (distinct sonic identity from 0x001!)
+#   - Offbeat Reverse-Bass bounce + Rawstyle Pitch-Bent Screech + 9-Voice Detuned Supersaw Anthem
+#   - Fast punchy 96-bar Gym PR timeline (~2:32) + tight 10-bar loopable Short (~15.79s)
+
+preset: "raw_gym_hardstyle"
+track_id: "0x002"
+title: "BRUTE FORCE"
+subgenre: "raw_gym_hardstyle"
+bpm: 152
+key: "E"
+scale: "harmonic_minor"
+seed: 4202
+github_repo_url: "https://github.com/0xRAVEmusic/0xRAVE"
+camera_archetype: "hydraulic_press_orbital_turbine_and_fft_cathedral"
+
+visual:
+  biome: "brutalist_matrix"
+  palette: ["#B8FF00", "#00E5FF"]
+  hud_layout: "split_telemetry_v2"
+  thumb_strategy: "split_ab_v2"
+  telemetry_slots:
+    kick: "kick"
+    bass: "bass"
+    acid: "screech"
+    lead: "anthem"
+
+mastering:
+  profile: "raw_hard"
+  target_lufs: -9.1
+  ceiling_dbtp: -1.15
+  stereo_width: 1.04
+
+rack:
+  kick:
+    module: "raw_tok_kick"
+    drive: 3.1
+    tok_hz: 840.0
+    sub_decay_ms: 175.0
+    switch_module: "gated_zaag_kick"
+    switch_drive: 3.3
+    switch_tail_ms: 145.0
+    gain: 0.78
+  bass:
+    module: "reverse_bass"
+    drive: 2.45
+    bounce: 0.88
+    sub_cut_hz: 130.0
+    gain: 0.54
+  drums:
+    module: "industrial_kit"
+    groove: "raw_offbeat_push"
+    hat_brightness: 0.90
+    clank_amount: 0.70
+    gain: 1.55
+  screech:
+    module: "screech_lead"
+    pattern: "hook_riff"
+    pitch_bend_st: 5.5
+    drive: 2.85
+    gain: 1.48
+  anthem:
+    module: "supersaw_unison"
+    chords_pattern: "anthem_chords"
+    melody_pattern: "anthem_melody"
+    voices: 9
+    detune_cents: 28.0
+    stereo_width: 0.86
+    gain: 1.78
+  piano:
+    module: "dark_pluck_piano"
+    pattern: "anthem_chords"
+    gain: 1.45
+  fx:
+    module: "stadium_riser"
+    riser_bars: 4
+    gain: 1.50
+
+patterns:
+  hook_riff: |
+    0 - - . . . 0 . 3~4 - . . 0! . . .
+    . . 5 - . . 4 . 3 - . . 0 - . .
+    0 - - . . . 3 . 6~7 - . . 5! . . .
+    . . 7 . 5 . 4~3 - . . . . . . .
+  anthem_chords: [[0, 2, 4], [5, 7, 9], [3, 5, 7], [4, 6, 8]]
+  anthem_melody: |
+    7 - - - . . 8 - 7 - - . 5 - 4 -
+    3 - - - . . 4 - 5 - - - . . . .
+    7 - - - . . 9 - 8 - - . 7 - 5 -
+    4 - - - . . 3 - 2 - - - . . . .
+
+# High-CTR, Non-Redundant Multi-Platform Packaging
+yt_title_override: "I Coded 152 BPM Raw Hardstyle in Python (0% AI)"
+yt_short_title_override: "100% Python Hardstyle — 0% AI (Wait for 0:13)"
+short_hook_title: "NO DAW · 0% AI\n152 BPM IN PURE PYTHON"
+short_layer2_title: "RAW SCREECH + BASS\nE HARMONIC MINOR"
+short_build_title: "ADDING ANTHEM + SNARE ROLL\nLIVE PYTHON FILTER SWEEP"
+short_drop_title: "9-VOICE SUPERSAW DROP\n100% RAW PYTHON MATH"
+short_climax_title: "ZAAG-KICK OVERDRIVE\n100% PURE PYTHON DSP"
+thumb_headline_a: ["NO ABLETON.", "NO SAMPLES."]
+thumb_headline_b: ["NO FL STUDIO.", "100% MATH."]
+
+extra_tags:
+  - "hardstyle"
+  - "raw hardstyle"
+  - "gym hardstyle"
+  - "workout hardstyle"
+  - "hard techno"
+  - "rawstyle"
+  - "zaag kick"
+  - "no fl studio"
+  - "no ableton"
+  - "creative coding"
+  - "coding music"
+  - "python music"
+  - "no ai music"
+  - "python dsp"
+  - "rave music"
+  - "0xRAVE"
+
+engineering_note: |
+  - Drop 1 ({d1_ts}): 840→240 Hz metallic raw_tok_kick locked to an offbeat reverse_bass bounce, swung industrial percussion, and deep pitch-bent screech_lead in {key_str} ({root_f1} Hz root).
+  - Vault Breakdown ({br_ts}): Humanized felt-piano arpeggio over a warm sub & filtered iron drone, sweeping upward into Build 2.
+  - Drop 2 Climax ({d2_ts}): Call-and-response screech vs. 9-voice PolyBLEP supersaw_unison anthem, exploding out of the {fk_ts} fakeout into a gated_zaag_kick + soaring octave climax at {clx_ts}.
+
+pinned_comment_long: |
+  Skip to {fk_ts} for the zaag-kick switch — if the code HUD were hidden, would you believe this is 100% Python?
+
+pinned_comment_short: >-
+  0:06 supersaw drop or 0:13 zaag switch — which hits harder? Full 2:57 track + 4-bar Python DSP core in Related Video ↙
+
+tiktok_caption_override: |
+  0:06 supersaw or 0:13 zaag switch? 152 BPM hardstyle coded in pure Python (0 samples, 0% AI Audio). Run the 4-bar Python code in bio. #python #hardstyle #rawstyle #hardtechno #creativecoding
+
+reels_caption_override: |
+  Supersaw drop or zaag-kick switch? 152 BPM hardstyle coded in pure Python (0% AI Audio).
+  Send to a producer who thinks you need FL Studio.
+
+  41.2 Hz sub + 9-voice PolyBLEP supersaw + 145 ms gated zaag kick.
+  Run the open-source 4-bar Python DSP core via GitHub in bio.
+  Track: 0xRAVE — BRUTE FORCE (0x002).
+
+  #python #hardstyle #hardtechno #rawstyle #sounddesign #creativecoding #algorave

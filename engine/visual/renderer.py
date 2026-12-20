@@ -251,18 +251,39 @@ def render_gpu_video(
     hud_tex = ctx.texture((w, h), 4)
     _clamp_tex(hud_tex)
 
-    hud = LiveCodeHUD(w, h, Path(fonts_dir), cfg, measured_qc=measured_qc, is_short=is_short, sections=sections)
+    hud = LiveCodeHUD(
+        w,
+        h,
+        Path(fonts_dir),
+        cfg,
+        measured_qc=measured_qc,
+        is_short=is_short,
+        sections=sections,
+        slot_labels=code_meta.get("slot_labels"),
+    )
 
     accent_rgb = _rgb_norm(cfg.get("accent_hex", "#FF2244"))
     sec_rgb = _rgb_norm(cfg.get("secondary_hex", "#FF6A1A"))
 
-    # Select energetic NON-fakeout peak drop frames for thumbnails A & B!
-    drop_search_start = int(n_frames * 0.30)
+    # Select genuinely distinct peak Drop 1 (`drop_a`) vs Drop 2 Climax (`drop_b`) non-fakeout keyframes for A/B thumbnails!
     non_fk = (is_fakeout_arr < 0.5).astype(np.float32)
     energy_score = (kick_env * 0.45 + lead_env * 0.30 + acid_env * 0.25) * non_fk
-    drop_frame_a = int(drop_search_start + np.argmax(energy_score[drop_search_start:max(drop_search_start + 1, int(n_frames * 0.55))])) if n_frames > 10 else 0
-    second_start = min(n_frames - 1, int(n_frames * 0.68))
-    drop_frame_b = int(second_start + np.argmax(energy_score[second_start:])) if n_frames > 20 else drop_frame_a
+    d1_mask = np.zeros(n_frames, dtype=np.float32)
+    for fi in range(n_frames):
+        s_o = sections[min(int(sec_idx_arr[fi]), len(sections) - 1)]
+        if float(s_o.get("energy", 0.0)) >= 0.96 and float(is_drop2_arr[fi]) < 0.5:
+            d1_mask[fi] = 1.0
+    if float(np.max(d1_mask)) > 0.5:
+        drop_frame_a = int(np.argmax(energy_score * d1_mask))
+    else:
+        drop_search_start = int(n_frames * 0.18)
+        drop_frame_a = int(drop_search_start + np.argmax(energy_score[drop_search_start:max(drop_search_start + 1, int(n_frames * 0.45))])) if n_frames > 10 else 0
+    d2_mask = (is_drop2_arr > 0.5).astype(np.float32)
+    if float(np.max(d2_mask)) > 0.5:
+        drop_frame_b = int(np.argmax(energy_score * d2_mask))
+    else:
+        second_start = min(n_frames - 1, int(n_frames * 0.65))
+        drop_frame_b = int(second_start + np.argmax(energy_score[second_start:])) if n_frames > 20 else drop_frame_a
     if abs(drop_frame_b - drop_frame_a) < 30 and n_frames > 60:
         drop_frame_b = min(n_frames - 1, drop_frame_a + 45)
 
@@ -359,7 +380,7 @@ def render_gpu_video(
             sec_obj = sections[min(si, len(sections) - 1)]
             ev_obj = events[0]
             for ev in events:
-                if t_sec >= float(ev.get("time_sec", 0.0)):
+                if t_sec + 1e-2 >= float(ev.get("time_sec", 0.0)):
                     ev_obj = ev
                 else:
                     break
@@ -421,8 +442,12 @@ def render_gpu_video(
             #   drop_a.png -> Brutalist dark-void crimson/tungsten Drop 1 aperture (centered in right half!)
             #   drop_b.png -> High-luminance Brutalist Drop-2 12-blade blast-aperture centered at x~995 (ZERO right-edge clip!)
             if save_drop_frame is not None and i in (drop_frame_a, drop_frame_b):
+                is_split_v2 = str((cfg.get("visual") or {}).get("thumb_strategy") or "") == "split_ab_v2" or bool(cfg.get("rack"))
                 if "u_center_offset" in bg_prog:
-                    bg_prog["u_center_offset"].value = (0.36, -0.02) if i == drop_frame_a else (0.31, -0.02)
+                    if is_split_v2:
+                        bg_prog["u_center_offset"].value = (0.34, -0.02) if i == drop_frame_a else (0.12, -0.02)
+                    else:
+                        bg_prog["u_center_offset"].value = (0.36, -0.02) if i == drop_frame_a else (0.31, -0.02)
                 if "u_energy" in bg_prog:
                     bg_prog["u_energy"].value = 1.04
                 if "u_section" in bg_prog:

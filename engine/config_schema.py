@@ -9,7 +9,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 VALID_KEYS = {"C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B"}
 VALID_SCALES = {"minor", "aeolian", "phrygian", "harmonic_minor", "dorian", "locrian"}
-VALID_SUBGENRES = {"berlin_dark", "neon_acid_rave", "industrial_hard", "cyberpunk_ebm", "hypnotic_melodic"}
+VALID_SUBGENRES = {
+    "berlin_dark", "neon_acid_rave", "industrial_hard", "cyberpunk_ebm", "hypnotic_melodic",
+    "raw_gym_hardstyle", "schranz", "neurofunk_dnb", "phonk_techno",
+}
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
@@ -34,44 +37,71 @@ class AcidConfig(BaseModel):
 
 
 class SectionConfig(BaseModel):
+    model_config = {"extra": "allow"}
     name: str
     chapter_label: Optional[str] = None
     bars: int = Field(ge=1, le=64)
     layers: List[str] = Field(default_factory=list)
-    energy: float = Field(default=0.9, ge=0.1, le=1.25)
-    cutoff_start: float = Field(default=800.0, ge=80.0, le=14000.0)
-    cutoff_end: float = Field(default=1600.0, ge=80.0, le=14000.0)
-    res_q: float = Field(default=6.0, ge=0.7, le=14.0)
+    use: Optional[List[str]] = None
+    energy: float = Field(default=0.9, ge=0.1, le=1.35)
+    cutoff_start: float = Field(default=800.0, ge=80.0, le=16000.0)
+    cutoff_end: float = Field(default=1600.0, ge=80.0, le=16000.0)
+    cutoff: Optional[List[float]] = None
+    res_q: float = Field(default=4.2, ge=0.7, le=14.0)
     snare_roll: bool = False
     industrial_fill: bool = False
     fill_bars: Optional[int] = None
     mute_kick_last_bars: int = Field(default=0, ge=0, le=8)
     riser: bool = False
-    hpf_sweep: bool = False
+    riser_last_bars: int = Field(default=0, ge=0, le=8)
+    hpf_sweep: Any = False
     vacuum_last_beats: int = Field(default=0, ge=0, le=8)
+    vacuum_beats: int = Field(default=0, ge=0, le=8)
     crash_in: bool = False
     kick_fakeout_bar: Optional[int] = None
+    fakeout_bar: Optional[int] = None
+    cutout_bar: Optional[int] = None
+    cutout_bars: int = Field(default=1, ge=1, le=4)
+    kick_switch_after: Optional[int] = None
+    fade_last_bars: int = Field(default=0, ge=0, le=16)
     short_turnaround_bar: Optional[int] = None
     seamless_loop: bool = False
     code_block: Optional[List[str]] = None
 
+    @model_validator(mode="after")
+    def normalize_v6_aliases(self) -> "SectionConfig":
+        if self.use and not self.layers:
+            self.layers = list(self.use)
+        elif self.layers and not self.use:
+            self.use = list(self.layers)
+        if self.cutoff and len(self.cutoff) >= 2:
+            self.cutoff_start = float(self.cutoff[0])
+            self.cutoff_end = float(self.cutoff[1])
+        if self.vacuum_beats and not self.vacuum_last_beats:
+            self.vacuum_last_beats = int(self.vacuum_beats)
+        if self.fakeout_bar is not None and self.kick_fakeout_bar is None:
+            self.kick_fakeout_bar = int(self.fakeout_bar)
+        return self
+
 
 class TrackConfig(BaseModel):
+    model_config = {"extra": "allow"}
     track_id: str = Field(min_length=3)
     title: str = Field(min_length=2)
+    preset: Optional[str] = None
     subgenre: str = "berlin_dark"
-    bpm: float = Field(ge=115.0, le=170.0)
+    bpm: float = Field(ge=90.0, le=195.0)
     key: str = "F"
     scale: str = "phrygian"
-    swing: float = Field(default=0.09, ge=0.0, le=0.22)
-    humanize_ms: float = Field(default=3.0, ge=0.0, le=12.0)
+    swing: float = Field(default=0.09, ge=0.0, le=0.35)
+    humanize_ms: float = Field(default=3.0, ge=0.0, le=15.0)
     seed: int = 2002
     kick_style: str = "berlin"
     hat_style: str = "909"
     shader_biome: str = "raymarch_warehouse"
     accent_hex: str = "#FF2244"
     secondary_hex: str = "#FF6A1A"
-    target_lufs: float = Field(default=-9.1, ge=-11.5, le=-7.8)
+    target_lufs: float = Field(default=-9.1, ge=-12.0, le=-7.5)
     rumble_level: float = Field(default=0.27, ge=0.0, le=1.0)
     reverb_lp: float = Field(default=6000.0, ge=800.0, le=16000.0)
     reverb_mix: float = Field(default=0.34, ge=0.0, le=1.0)
@@ -83,9 +113,26 @@ class TrackConfig(BaseModel):
     short_hook_title: Optional[str] = None
     short_build_title: Optional[str] = None
     short_drop_title: Optional[str] = None
+    short_climax_title: Optional[str] = None
     short_platform: str = "yt_shorts"
-    github_repo_url: str = "https://github.com/0xRAVE/tracks"
+    github_repo_url: str = "https://github.com/0xRAVEmusic/0xRAVE"
     technical_note: Optional[str] = None
+    engineering_note: Optional[str] = None
+    camera_archetype: Optional[str] = None
+    thumb_headline_a: Optional[List[str]] = None
+    thumb_headline_b: Optional[List[str]] = None
+    extra_tags: Optional[List[str]] = None
+    yt_title_override: Optional[str] = None
+    yt_short_title_override: Optional[str] = None
+    pinned_comment_long: Optional[str] = None
+    pinned_comment_short: Optional[str] = None
+    tiktok_caption_override: Optional[str] = None
+    reels_caption_override: Optional[str] = None
+    # v6.0 Modular Rack (Patch-Bay) First-Class Config Blocks
+    rack: Optional[Dict[str, Any]] = None
+    patterns: Optional[Dict[str, Any]] = None
+    mastering: Optional[Dict[str, Any]] = None
+    visual: Optional[Dict[str, Any]] = None
     chord_degrees: List[int] = Field(default_factory=lambda: [0, 1, 0, 4])
     acid: AcidConfig = Field(default_factory=AcidConfig)
     lead_pattern: List[int] = Field(default_factory=lambda: [1,0,0,1,0,0,1,0,0,1,0,0,1,0,1,0])
@@ -124,6 +171,16 @@ class TrackConfig(BaseModel):
 
     @model_validator(mode="after")
     def compute_derived_fields(self) -> "TrackConfig":
+        # Sync v6 visual & mastering top-level conveniences so downstream renderer/metadata stay seamless
+        if self.visual:
+            if self.visual.get("biome"):
+                self.shader_biome = str(self.visual["biome"])
+            pal = self.visual.get("palette")
+            if isinstance(pal, list) and len(pal) >= 2:
+                self.accent_hex = str(pal[0])
+                self.secondary_hex = str(pal[1])
+        if self.mastering and self.mastering.get("target_lufs") is not None:
+            self.target_lufs = float(self.mastering["target_lufs"])
         # Always compute exact short_drop_sec from short_sections when present!
         if self.short_sections:
             bar_dur = (60.0 / self.bpm) * 4.0

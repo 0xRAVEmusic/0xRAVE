@@ -15,7 +15,7 @@ from .dsp.groove import key_root_hz, diatonic_scale_ratios
 KICK_STYLE_DRIVE = {
     "berlin": 1.55,
     "rave": 2.05,
-    "industrial": 3.60,
+    "industrial": 2.85,
     "cyberpunk": 2.60,
     "hypnotic": 1.60,
 }
@@ -61,9 +61,9 @@ def generate_canonical_code_block(
     if "outro" in lname:
         perc_tok = " + perc" if "perc" in lset else ""
         if sub_phase == "B":
+            # Strictly monotonic outro HPF progression: Bar 105 (fc_hz=95) -> Bar 113 (fc_hz=135)
             lines = [
-                "rumble_out = hpf_strip(rumble_sub(kick), fc_hz=180)",
-                "sub_out = duck(bass + rumble_out, kick)",
+                "sub_out = hpf_strip(duck(bass + rumble, kick), fc_hz=95)",
                 f"mix = kick + hats{perc_tok} + sub_out + fdn_outro",
             ]
         elif "acid" in lset:
@@ -81,11 +81,19 @@ def generate_canonical_code_block(
                 "mix = drums + sub_out + fdn_outro",
             ]
     elif "break" in lname:
+        has_bell = ("iron_bell" in lset)
+        bell_tok = " + bell" if has_bell else ""
         if sub_phase == "B" and (sec.get("industrial_fill") or sec.get("snare_roll")):
             lines = [
-                f"stab = allpass_stab(fc=({w0}, {w1}), q={q})",
+                f"bed = drone + pad + allpass_stab(({w0}, {w1}), {q}){bell_tok}",
                 f"fill = modal_tom(bars={actual_fill_bars:.1f}, gated=True)",
-                "mix = cut_tail(drone+pad+stab+fill) + acid_rev + fdn_break",
+                "mix = cut_tail(bed + fill) + acid_rev + fdn_break",
+            ]
+        elif has_bell:
+            lines = [
+                f"stab = allpass_stab(fc=({w0}, {w1}), q={q})",
+                "bell = iron_bell_theme(); bed = drone + pad + stab + bell",
+                "mix = bed + acid_rev + fdn_break",
             ]
         else:
             lines = [
@@ -104,17 +112,31 @@ def generate_canonical_code_block(
         elif "acid" in lset:
             if sub_phase == "B" and (sec.get("industrial_fill") or sec.get("snare_roll")):
                 if "kick" in lset:
+                    # Strictly monotonic HPF continuation (Phase A 35->140 -> Phase B 140->280; NO premature cut_tail/tom until kickless climb!)
                     lines = [
                         f"acid = zdf_ladder(diode_sat(saw_a), ({w0}, {w1}), q={q})",
-                        "dry = hpf_sweep(kick + duck(sub, kick), 30, 280) + hats",
-                        "mix = cut_tail(dry + clap + acid + stab + tom) + fdn_build",
+                        "dry = hpf_sweep(kick + duck(sub, kick), 140, 280) + hats",
+                        "mix = dry + clap + acid + stab + fdn_build",
                     ]
                 else:
-                    lines = [
-                        f"acid = zdf_ladder(diode_sat(saw_a), ({w0}, {w1}), q={q})",
-                        "dry = hats + clap + acid + stab + tom",
-                        "mix = cut_tail(dry, n_vac) + fdn_build",
-                    ]
+                    if "anvil" in lset:
+                        lines = [
+                            f"acid = zdf_ladder(diode_sat(saw_a), ({w0}, {w1}), q={q})",
+                            "anv = anvil_stutter(2, 16, pad=n_vac) + tom",
+                            "mix = cut_tail(hats + clap + acid + stab + anv) + fdn_build",
+                        ]
+                    else:
+                        lines = [
+                            f"acid = zdf_ladder(diode_sat(saw_a), ({w0}, {w1}), q={q})",
+                            "dry = hats + clap + acid + stab + tom",
+                            "mix = cut_tail(dry, n_vac) + fdn_build",
+                        ]
+            elif sec.get("hpf_sweep"):
+                lines = [
+                    f"acid = zdf_ladder(diode_sat(saw_a), ({w0}, {w1}), q={q})",
+                    "lows = hpf_sweep(kick + duck(sub, kick), 35, 140)",
+                    "mix = lows + hats + clap + acid + allpass_stab()",
+                ]
             else:
                 lines = [
                     f"acid = zdf_ladder(diode_sat(saw_a), ({w0}, {w1}), q={q})",
@@ -128,20 +150,18 @@ def generate_canonical_code_block(
                 "mix = dry + fdn_build",
             ]
     elif "drop_02" in lname or (is_short and "iron_chord" in lset and "anvil" in lset):
-        duck_syn = "sub + acid + hoover" if "lead" in lset else "sub + acid + stab"
-        duck_cmp = duck_syn.replace(" + ", "+")
-        # Clean ONE-statement-per-line PEP8 expressions (<= 61 chars, ZERO cramped operators!), explicit hoover_wavefold + anvil_pattern + fdn_tail!
+        # Clean ONE-statement-per-line PEP8 expressions (<= 61 chars!), explicit keyword args + ZERO sequential state drift!
         if is_short and sub_phase == "B":
             lines = [
                 f"acid = zdf_ladder(diode_sat(saw_b), ({w0}, {w1}), q={q})",
-                "syn = duck(sub + acid + hoover_wavefold(5, 2.55, 3.35), kick)",
-                "mix = drums + ride + iron + anvil_stutter(2, 16) + syn",
+                "hv = hoover_wavefold(voices=7, fold=2.55, octave_up=0.45)",
+                "mix = kit + turn + duck(sub + acid + hv, kick) + fdn_tail",
             ]
         elif is_short:
             lines = [
                 f"acid = zdf_ladder(diode_sat(saw_b), ({w0}, {w1}), q={q})",
-                "syn = duck(sub + acid + hoover_wavefold(5, 2.55, 3.35), kick)",
-                "mix = drums + ride + iron + syn + fdn_tail",
+                "hv = hoover_wavefold(voices=7, fold=2.55, drive=3.35)",
+                "mix = kit + duck(sub + acid + hv, kick) + fdn_tail",
             ]
         elif sub_phase == "B" and sec.get("kick_fakeout_bar") is not None:
             hv_tok = " + hoover" if "lead" in lset else ""
@@ -153,26 +173,26 @@ def generate_canonical_code_block(
         elif sub_phase == "A2":
             lines = [
                 f"acid = zdf_ladder(diode_sat(saw_b), ({w0}, {w1}), q={q})",
-                "syn = duck(sub + acid + hoover_wavefold(5, 2.4, 3.25), kick)",
-                "mix = drums + ride + iron + syn + fdn_tail * 1.15",
+                "hv = hoover_wavefold(voices=7, fold=2.40, drive=3.25)",
+                "mix = kit + duck(sub + acid + hv, kick) + fdn_tail * 1.15",
             ]
         elif sub_phase == "C":
             lines = [
                 f"acid = zdf_ladder(diode_sat(saw_b), ({w0}, {w1}), q={q})",
-                "syn = duck(sub + acid + hoover_wavefold(5, 2.55, 3.35), kick)",
-                "mix = drums + ride + iron + syn + fdn_tail",
+                "hv = hoover_wavefold(voices=7, fold=2.55, octave_up=0.45)",
+                "mix = kit + duck(sub + acid + hv, kick) + fdn_tail",
             ]
         elif sub_phase == "C2":
             lines = [
                 f"acid = zdf_ladder(diode_sat(saw_b), ({w0}, {w1}), q={q})",
-                "syn = duck(sub + acid + hoover_wavefold(5, 2.6, 3.4), kick)",
-                "mix = drums + ride + iron + anvil_stutter() + syn + fdn_tail",
+                "hv = hoover_wavefold(voices=7, fold=2.55, octave_up=0.45)",
+                "mix = kit + turn + duck(sub + acid + hv, kick) + fdn_tail",
             ]
         else:
             lines = [
                 f"acid = zdf_ladder(diode_sat(saw_b), ({w0}, {w1}), q={q})",
-                "syn = duck(sub + acid + hoover_wavefold(5, 2.25, 3.15), kick)",
-                "mix = drums + ride + iron + syn + fdn_tail",
+                "hv = hoover_wavefold(voices=7, fold=2.25, drive=3.15)",
+                "mix = kit + duck(sub + acid + hv, kick) + fdn_tail",
             ]
     elif "drop" in lname or "layer_04" in lname:
         if sub_phase == "B2" and ("iron_chord" in lset or "anvil" in lset):
@@ -237,10 +257,8 @@ def generate_canonical_code_block(
                 "mix = kick + hats + perc + duck(sub, kick)",
             ]
         elif is_short and "hats" in lset:
-            # Direct math-forward kick + sub synthesis with bit-exact peak normalization outside tanh()!
-            k_norm = round(math.tanh(max(0.25, kick_drive)), 3)
             lines = [
-                f"kick = stereo(np.tanh(np.sin(ph_k)*env_k*{kick_drive})/{k_norm})",
+                f"kick = synth_kick(f0={root_f1}, drive={kick_drive}, bpm={bpm})",
                 f"sub = mono_120(rumble_sub(kick) + bass_16({key!r}, {bpm}))",
                 "mix = kick + hats + duck(sub, kick)",
             ]
@@ -251,16 +269,16 @@ def generate_canonical_code_block(
                 "mix = kick + hats + duck(sub, kick)",
             ]
         elif "hats" in lset:
-            k_norm = round(math.tanh(max(0.25, kick_drive)), 3)
             lines = [
-                f"kick = stereo(np.tanh(np.sin(ph_k)*env_k*{kick_drive})/{k_norm})",
+                f"kick = synth_kick(f0={root_f1}, drive={kick_drive}, bpm={bpm})",
                 f"sub = mono_120(rumble_sub(kick) + bass_16({key!r}, bpm={bpm}))",
                 "mix = kick + synth_hats(open_hat=False) + duck(sub, kick)",
             ]
         elif is_short:
             lines = [
-                f"kick = synth_kick(f0={root_f1}, drive={kick_drive}, bpm={bpm})",
-                "mix = kick + duck(sub, kick)",
+                f"k = stereo(tanh(sin(kick_phase({root_f1})) * kick_env() * {kick_drive}))",
+                f"s = mono_120(rumble_sub(k) + bass_16({key!r}, bpm={bpm}))",
+                "mix = k + duck(s, k)",
             ]
         else:
             lines = [
@@ -294,13 +312,14 @@ def validate_code_events_authenticity(events: List[Dict[str, Any]], label: str =
 
         # Every major melodic/percussive layer must be present in code_block (directly or via drums/sub/iron/lows)
         alias_checks = {
-            "kick": ("kick", "drums", "lows", "ph_k"),
+            "kick": ("kick", "drums", "kit", "lows", "kick_phase"),
             "bass": ("bass", "sub", "lows"),
             "rumble": ("rumble", "sub", "lows"),
+            "iron_bell": ("iron_bell", "iron_bell_theme", "bell"),
             "acid": ("acid", "acid_out"),
-            "lead": ("hoover",),
-            "anvil": ("iron", "anvil"),
-            "iron_chord": ("iron", "modal_chord"),
+            "lead": ("hoover", "hv"),
+            "anvil": ("iron", "anvil", "kit"),
+            "iron_chord": ("iron", "modal_chord", "kit"),
             "tom_fill": ("tom_fill", "modal_tom", "tom"),
         }
         for lyr, tokens in alias_checks.items():
@@ -309,7 +328,7 @@ def validate_code_events_authenticity(events: List[Dict[str, Any]], label: str =
                     f"[{label}] Authenticity assertion failed at t={ev.get('time_sec')}s ({ev.get('section')}): "
                     f"active layer '{lyr}' missing from code_block: {ev.get('code_block')}"
                 )
-        if "ride" in layers and not ("ride" in block or ("drums" in block and seen_drums_has_ride)):
+        if "ride" in layers and not ("ride" in block or "kit" in block or ("drums" in block and seen_drums_has_ride)):
             raise ValueError(
                 f"[{label}] Authenticity assertion failed at t={ev.get('time_sec')}s ({ev.get('section')}): "
                 f"active layer 'ride' omitted from code_block/drums: {ev.get('code_block')}"
@@ -340,6 +359,8 @@ def build_verifiable_snippet(cfg: Dict[str, Any]) -> str:
     bpm = int(cfg.get("bpm", 138))
     key = cfg.get("key", "F")
     scale = cfg.get("scale", "phrygian")
+    scale_title = scale.replace("_", " ").title()
+    loop_sec_str = f"{4.0 * 240.0 / float(bpm):.2f}s"
     raw_swing = float(cfg.get("swing", 0.16))
     swing_ratio = round(raw_swing if raw_swing >= 0.50 else (0.50 + raw_swing * 0.35), 2)
     root_f1 = round(key_root_hz(key, octave=1), 2)
@@ -361,15 +382,20 @@ def build_verifiable_snippet(cfg: Dict[str, Any]) -> str:
     pat_b_64 = tuple(deg_to_r.get(int(raw_nb[i % len(raw_nb)]) % 8, 0) if raw_pb[i % len(raw_pb)] else -1 for i in range(64))
     sl_b_64 = tuple(int(bool(raw_sb[i % len(raw_sb)])) for i in range(64))
 
-    # Dynamically sync EVERY parameter (fakeout, breakdown stab, outro Q) from YAML sections -> ZERO HUD-vs-script drift!
+    # Dynamically sync EVERY parameter (fakeout, drop filter/q, breakdown stab, outro Q) from YAML sections -> ZERO HUD-vs-script drift!
     fk_bar_num = 15
     fk_mmss = "02:45"
+    drop_c0, drop_c1, drop_q = 820.0, 1780.0, 4.2
     br_c0, br_c1 = 380.0, 1650.0
     out_c0, out_c1, out_q = 1080.0, 380.0, 0.8
     bar_acc = 0
     bar_s = (60.0 / float(bpm)) * 4.0
     for _sec in cfg.get("sections", []):
         _sn = str(_sec.get("name", "")).lower()
+        if "drop_01" in _sn:
+            drop_c0 = float(_sec.get("cutoff_start", 820.0))
+            drop_c1 = float(_sec.get("cutoff_end", 1780.0))
+            drop_q = round(float(_sec.get("res_q", 4.2)), 1)
         if "break" in _sn:
             br_c0 = float(_sec.get("cutoff_start", 380.0))
             br_c1 = float(_sec.get("cutoff_end", 1650.0))
@@ -382,9 +408,10 @@ def build_verifiable_snippet(cfg: Dict[str, Any]) -> str:
             fk_t_s = int(math.floor((bar_acc + fk_bar_num) * bar_s))
             fk_mmss = f"{fk_t_s // 60:02d}:{fk_t_s % 60:02d}"
         bar_acc += int(_sec.get("bars", 0))
-    return f'''"""0xRAVE [{track_id}] — {title} ({bpm} BPM, {key} {scale.title()}) Executable 4-Bar Stereo Python DSP Core."""
+    return f'''"""0xRAVE [{track_id}] — {title} ({bpm} BPM, {key} {scale_title}) Executable 4-Bar Stereo Python DSP Core."""
 import sys
 import numpy as np
+from numpy import sin, tanh
 from scipy.signal import butter, sosfilt, sosfiltfilt, resample_poly
 from scipy.io import wavfile
 
@@ -400,11 +427,11 @@ BEAT_SEC = 60.0 / BPM
 BAR_SEC = BEAT_SEC * 4.0
 STEP_SEC = BEAT_SEC / 4.0
 N_BARS = 4
-N_LOOP = int(round(N_BARS * BAR_SEC * SR))  # 4-bar musical stereo loop (~6.96s @ 138 BPM)
+N_LOOP = int(round(N_BARS * BAR_SEC * SR))  # 4-bar musical stereo loop (~{loop_sec_str} @ {bpm} BPM)
 ROOT_HZ = {root_f1}
 KICK_DRIVE = {kick_drive}
 SWING_RATIO = {swing_ratio}  # {int(round(swing_ratio * 100))}% MPC 16th-note swing pocket
-{scale_const} = {ratios}  # {key} {scale.title()} scale ratios
+{scale_const} = {ratios}  # {key} {scale_title} scale ratios
 NOTE_SEMITONES = {{
     "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5,
     "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11,
@@ -448,7 +475,7 @@ def synth_acid_seq(
     ratios: tuple = {ratios},
     variant: str = "a",
 ) -> np.ndarray:
-    """64-step (4-bar) {key} {scale.title()} PolyBLEP acid sequence with 55ms portamento slides."""
+    """64-step (4-bar) {key} {scale_title} PolyBLEP acid sequence with 55ms portamento slides."""
     freq_curve = np.full(n, root_hz, dtype=np.float64)
     amp_curve = np.zeros(n, dtype=np.float64)
     step_s = (60.0 / float(bpm)) / 4.0
@@ -498,6 +525,25 @@ def synth_acid_seq(
     x2 = (ph[m2] - 1.0) / dt[m2]
     saw[m2] -= (x2 * x2 + x2 + x2 + 1.0)
     return saw * amp_curve
+
+
+def kick_phase(f0: float = ROOT_HZ, bpm: int = BPM, n: int = N_LOOP) -> np.ndarray:
+    """4-on-the-floor exponential pitch-sweep kick phase vector (f0 + 160*e^-t/15ms) across `n` samples."""
+    beat_s = 60.0 / float(bpm)
+    beat_n = max(64, int(round(beat_s * SR)))
+    tb = np.arange(beat_n, dtype=np.float64) / SR
+    freq = f0 + 160.0 * np.exp(-tb / 0.015) + 36.0 * np.exp(-tb / 0.048)
+    ph_1 = np.cumsum(2.0 * np.pi * freq / SR)
+    return np.tile(ph_1, int(np.ceil(n / float(beat_n))))[:n]
+
+
+def kick_env(bpm: int = BPM, n: int = N_LOOP) -> np.ndarray:
+    """4-on-the-floor industrial kick amplitude envelope matching `synth_kick()`."""
+    beat_s = 60.0 / float(bpm)
+    beat_n = max(64, int(round(beat_s * SR)))
+    tb = np.arange(beat_n, dtype=np.float64) / SR
+    env_1 = np.exp(-tb / 0.115) * (1.0 - np.exp(-tb / 0.0006))
+    return np.tile(env_1, int(np.ceil(n / float(beat_n))))[:n]
 
 
 def synth_kick(n: int = N_LOOP, f0: float = ROOT_HZ, drive: float = KICK_DRIVE, bpm: int = BPM) -> np.ndarray:
@@ -640,7 +686,7 @@ def perc_poly14(n: int = N_LOOP, bpm: int = BPM) -> np.ndarray:
     hit = sosfilt(sos, np.tanh(raw * 1.85)) * 0.42
     step_s = (60.0 / float(bpm)) / 4.0
     n_steps = int(np.ceil(n / (step_s * SR)))
-    poly_hits = (0, 3, 6, 10, 12)
+    poly_hits = (0, 3, 6, 9, 12)  # exact Bjorklund Euclidean E(5,14) polymetric cycle!
     for st in range(n_steps):
         if (st % 14) in poly_hits:
             p0 = int(round(swing_step_time(st, bpm=bpm) * SR))
@@ -721,12 +767,13 @@ def hadamard_fdn_8ch(stereo: np.ndarray, rt60_sec: float = 2.0, mod_depth: float
 
 
 def mono_120(stereo: np.ndarray) -> np.ndarray:
-    """Zero-phase <120 Hz M/S mono-maker keeping club sub-bass phase-locked."""
+    """Causal 4th-order Linkwitz-Riley (LR4) <120 Hz M/S sub-splitter keeping club sub-bass phase-locked."""
     arr = _as_stereo(stereo)
     mid = 0.5 * (arr[:, 0] + arr[:, 1])
     side = 0.5 * (arr[:, 0] - arr[:, 1])
-    sos = butter(2, 120.0 / (SR * 0.5), btype="high", output="sos")
-    side_hp = sosfiltfilt(sos, side)
+    sos_hp = butter(2, 120.0 / (SR * 0.5), btype="high", output="sos")
+    # Cascaded 2nd-order Butterworth x2 = exact causal 24 dB/oct Linkwitz-Riley (LR4)!
+    side_hp = sosfilt(sos_hp, sosfilt(sos_hp, side))
     return np.column_stack([mid + side_hp, mid - side_hp])
 
 
@@ -787,19 +834,20 @@ filter_303 = zdf_ladder
 
 
 def hoover_wavefold(
-    voices: int = 5,
+    voices: int = 7,
     fold: float = 2.25,
     drive: float = 3.15,
+    octave_up: float = 0.0,
     ratios: tuple = {ratios},
     bpm: int = BPM,
     n: int = N_LOOP,
     gain: float = 0.42,
 ) -> np.ndarray:
-    """5-voice detuned wavefolded industrial metallic brass/hoover firing on Call bars (1 & 3) with locked dark Phrygian/tritone pitch."""
+    """Detuned wavefolded industrial brass/hoover firing on Call bars (1 & 3) in {key} {scale_title} (optional +12st octave_up climax layer)."""
     out = np.zeros((n, 2), dtype=np.float64)
     step_s = (60.0 / float(bpm)) / 4.0
     detunes = np.linspace(-20.0, 20.0, max(2, int(voices)))
-    # 4-bar Call-and-Response Phrygian/tritone motif (bar, step, ratio_idx, dur_steps, is_tritone, down_settle)
+    # 4-bar Call-and-Response {key} {scale_title} motif (bar, step, ratio_idx, dur_steps, is_tritone, down_settle)
     events = (
         (0, 0, 0, 5.5, False, True), (0, 10, 1, 4.2, False, False),
         (2, 0, 0, 4.5, False, True), (2, 6, 0, 4.2, True, False), (2, 12, 2, 3.6, False, False),
@@ -825,6 +873,8 @@ def hoover_wavefold(
             ph = np.cumsum(2.0 * np.pi * (f_env * mult) / SR)
             fm_mod = np.sin(ph * 1.4142) * (0.28 * np.exp(-t / 0.055))
             voice = (np.sin(ph + fm_mod) + 0.42 * np.sin(ph * 0.5) + 0.58 * np.sin(ph * 2.0) + 0.36 * np.sin(ph * 3.0)) * 0.40
+            if float(octave_up) > 0.0:
+                voice += np.sin(ph * 4.0) * (0.36 * float(octave_up))
             l_ch += voice * (0.84 if vi % 2 == 0 else 0.54)
             r_ch += voice * (0.54 if vi % 2 == 0 else 0.84)
         st = np.column_stack([l_ch, r_ch]) / max(1.0, float(voices) * 0.50)
@@ -836,7 +886,7 @@ def hoover_wavefold(
 
 
 def modal_chord(ratios: tuple = {ratios}, n: int = N_LOOP, bpm: int = BPM, gain: float = 0.34) -> np.ndarray:
-    """Diatonic {key} {scale.title()} stereo saturated warehouse stab chord (calibrated club gain=0.34)."""
+    """Diatonic {key} {scale_title} stereo saturated warehouse stab chord (calibrated club gain=0.34)."""
     out = np.zeros(n, dtype=np.float64)
     hit_n = min(n, int(0.32 * SR))
     t = np.arange(hit_n, dtype=np.float64) / SR
@@ -904,7 +954,7 @@ def modal_tom(bars: float | None = None, gated: bool = True, hpf: float = 80.0, 
         if at_bar is not None:
             start_pos = max(0, int(round((int(at_bar) - 1) * 4.0 * BEAT_SEC * SR)))
         else:
-            pad_s = int(round(2.0 * BEAT_SEC * SR)) if tail_pad_samples is None else max(0, int(tail_pad_samples))
+            pad_s = int(round(1.0 * BEAT_SEC * SR)) if tail_pad_samples is None else max(0, int(tail_pad_samples))
             start_pos = max(0, n - pad_s - span)
     for h_i in range(n_hits):
         f0 = 104.0 + 24.0 * (h_i / max(1, n_hits - 1))
@@ -992,8 +1042,39 @@ def anvil_pattern(bpm: int = BPM, n: int = N_LOOP, gain: float = 0.34) -> np.nda
     return out * float(gain)
 
 
-def anvil_stutter(repeats: int = 4, div: int = 16, n: int = N_LOOP, gain: float = 0.28) -> np.ndarray:
-    """16-mode forged-steel stereo eigenmode anvil stutter placed cleanly on the final bar turnaround of `n`."""
+def iron_bell_theme(n: int = N_LOOP, bpm: int = BPM, root_hz: float = ROOT_HZ * 4.0) -> np.ndarray:
+    """Haunting modal/FM breakdown iron-bell melody in the track's scale (mirrors BREAKDOWN_IRON_VAULT centerpiece!)."""
+    out = np.zeros((n, 2), dtype=np.float64)
+    step_s = (60.0 / float(bpm)) / 4.0
+    hit_n = min(n, int(round(step_s * 7.5 * SR)))
+    tb = np.arange(hit_n, dtype=np.float64) / SR
+    # Harmonic-minor / Phrygian haunting bell degrees across 4 bars (exact match to synthesizer.py breakdown motif)
+    scale_r = {ratios}
+    bell_notes = (
+        (0, 0, 1.0), (6, 1, 1.0), (10, 2, 1.0),
+        (16, 3, 1.0), (26, 2, 1.0),
+        (32, 0, 2.0), (38, 3, 1.0), (42, 2, 1.0),
+        (48, 3, 1.0), (58, 0, 1.0),
+    )
+    for st_i, deg_i, oct_m in bell_notes:
+        p0 = int(round(st_i * step_s * SR))
+        if p0 >= n:
+            break
+        p1 = min(n, p0 + hit_n)
+        m_n = p1 - p0
+        t_m = tb[:m_n]
+        f_b = root_hz * 2.0 * scale_r[deg_i % len(scale_r)] * oct_m
+        f_bend = f_b * (1.0 + 0.018 * np.exp(-t_m / 0.08) - 0.008 * np.sin(2.0 * np.pi * (0.5 / BEAT_SEC) * t_m))
+        ph = np.cumsum(2.0 * np.pi * f_bend / SR)
+        raw = (np.sin(ph) + 0.48 * np.sin(ph * 2.003) + 0.24 * np.sin(ph * 2.756)) * (1.0 - np.exp(-t_m / 0.018)) * np.exp(-t_m / 0.52)
+        out[p0:p1, 0] += raw * 0.34
+        out[p0:p1, 1] += raw * 0.30
+    sos = butter(2, [380.0 / (SR * 0.5), 3200.0 / (SR * 0.5)], btype="band", output="sos")
+    return sosfilt(sos, out, axis=0)
+
+
+def anvil_stutter(repeats: int = 4, div: int = 16, n: int = N_LOOP, gain: float = 0.28, pad: int = 0, tail_pad_samples: int = 0, at_bar: int | slice | None = None) -> np.ndarray:
+    """16-mode forged-steel stereo eigenmode anvil stutter placed cleanly before `pad`/`tail_pad_samples` or inside `at_bar`/`bar_cut`."""
     hit_n = min(n, int(0.11 * SR))
     stride = max(64, int(round((BEAT_SEC * (4.0 / float(max(4, div)))) * SR)))
     out = np.zeros((n, 2), dtype=np.float64)
@@ -1007,7 +1088,15 @@ def anvil_stutter(repeats: int = 4, div: int = 16, n: int = N_LOOP, gain: float 
         hit += np.sin(2.0 * np.pi * 374.0 * r * t) * np.exp(-t / (0.052 / (r ** 0.55))) / (1.0 + 0.22 * idx)
     hit = np.tanh(hit * 1.9)
     span = stride * (max(1, repeats) - 1) + hit_n
-    start_pos = max(0, n - span)
+    eff_pad = max(int(pad), int(tail_pad_samples))
+    if isinstance(at_bar, slice):
+        end_b = int(at_bar.stop or n)
+        start_pos = max(int(at_bar.start or 0), end_b - span)
+    elif at_bar is not None:
+        end_b = min(n, int(round(int(at_bar) * 4.0 * BEAT_SEC * SR)))
+        start_pos = max(0, end_b - span)
+    else:
+        start_pos = max(0, n - max(0, eff_pad) - span)
     for r_i in range(max(1, repeats)):
         p0 = start_pos + r_i * stride
         if p0 >= n:
@@ -1080,10 +1169,10 @@ def render_club_loop(use_fakeout: bool = False) -> tuple[np.ndarray, dict[str, n
     ride = synth_ride_24mode(bpm=BPM)
     perc = perc_poly14(bpm=BPM)
     saw_b = synth_acid_seq(bpm=BPM, root_hz=ROOT_HZ * 2.0, variant="b")
-    acid_b = zdf_ladder(diode_sat(saw_b), (820.0, 1780.0), q=4.0, oversample=4)
+    acid_b = zdf_ladder(diode_sat(saw_b), ({drop_c0}, {drop_c1}), q={drop_q}, oversample=4)
     anvil = anvil_pattern(bpm=BPM, n=N_LOOP)
     iron = modal_chord({scale_const}) + anvil
-    hoover = hoover_wavefold(voices=5, fold=2.25, drive=3.15, ratios={scale_const}, bpm=BPM, n=N_LOOP)
+    hoover = hoover_wavefold(voices=7, fold=2.25, drive=3.15, ratios={scale_const}, bpm=BPM, n=N_LOOP)
     turn_win = np.zeros((N_LOOP, 2), dtype=np.float64)
     turn_win[-int(round(2.0 * BEAT_SEC * SR)):] = 1.0
     turn = anvil_stutter(repeats=4, div=16) + kick_2x * turn_win * 0.35
@@ -1115,9 +1204,9 @@ def mute_bar(sig: np.ndarray, sl: slice) -> np.ndarray:
 
 
 def cut_tail(sig: np.ndarray, n_vac_samples: int | None = None) -> np.ndarray:
-    """Apply click-free 5ms cosine ramp + pre-drop vacuum silence cutout."""
+    """Apply click-free 5ms cosine ramp + 1-beat pre-drop vacuum silence cutout."""
     out = _as_stereo(sig).copy()
-    nv = int(round(2.0 * BEAT_SEC * SR)) if n_vac_samples is None else int(n_vac_samples)
+    nv = int(round(1.0 * BEAT_SEC * SR)) if n_vac_samples is None else int(n_vac_samples)
     f5 = min(int(round(0.005 * SR)), max(4, len(out) - nv))
     if nv > 0 and nv < len(out):
         out[-nv - f5:-nv] *= (0.5 * (1.0 + np.cos(np.pi * np.linspace(0.0, 1.0, f5))))[:, None]
@@ -1133,13 +1222,14 @@ def build_hud_namespace() -> dict[str, object]:
     saw_b_arr = synth_acid_seq(bpm=BPM, root_hz=ROOT_HZ * 2.0, variant="b")
     acid_arr = stems["acid_b"].copy()
     acid_rev_arr = hadamard_fdn_8ch(acid_arr, rt60_sec=2.4) * 0.45
-    n_vac_val = int(round(2.0 * BEAT_SEC * SR))
+    n_vac_val = int(round(1.0 * BEAT_SEC * SR))
     bar_cut_val = slice(int(round(8.0 * BEAT_SEC * SR)), int(round(12.0 * BEAT_SEC * SR)))
     turn_win_arr = np.zeros((N_LOOP, 2), dtype=np.float64)
     turn_win_arr[-int(round(2.0 * BEAT_SEC * SR)):] = 1.0
     fade_out_arr = np.linspace(1.0, 0.0, N_LOOP)[:, None]
-    # Base drums EXCLUDE ride so `drums + ride` NEVER double-stacks the ride cymbal in fresh OR sequential REPL runs!
+    # Base drums EXCLUDE ride so `drums + ride` NEVER double-stacks; `kit = drums + ride + iron` for peak climax clarity!
     drums_arr = stems["kick"] + stems["hats"] + stems["clap"] + stems["perc"]
+    kit_arr = drums_arr + stems["ride"] + stems["iron"]
     # Dedicated section-accurate FDN tails (NO Drop-2 clap/iron bleed into builds, drumless breakdown, or stripped outro!)
     pad_arr = synth_dark_pad()
     stab_arr = allpass_stab()
@@ -1147,7 +1237,7 @@ def build_hud_namespace() -> dict[str, object]:
     fdn_build_arr = hadamard_fdn_8ch(acid_a_arr + stab_arr) * 0.24
     fdn_break_arr = hadamard_fdn_8ch(pad_arr + stab_arr) * 0.28
     fdn_outro_arr = hadamard_fdn_8ch(stems["hats"] + stems["kick"] * 0.25) * 0.22
-    # Raw NumPy kick phase & envelope vectors for Layer-1 raw-math REPL (normalized outside tanh() -> exact 1.55x parity with synth_kick!)
+    # Raw NumPy kick phase & envelope vectors for Layer-1 raw-math REPL (normalized outside tanh() -> exact {kick_drive:.2f}x parity with synth_kick!)
     beat_n = max(64, int(round(BEAT_SEC * SR)))
     tb_1 = np.arange(beat_n, dtype=np.float64) / SR
     ph_1 = np.cumsum(2.0 * np.pi * (ROOT_HZ + 160.0 * np.exp(-tb_1 / 0.015) + 36.0 * np.exp(-tb_1 / 0.048)) / SR)
@@ -1156,18 +1246,19 @@ def build_hud_namespace() -> dict[str, object]:
     ph_k_arr = np.tile(ph_1, n_rep)[:N_LOOP]
     env_k_arr = np.tile(env_1, n_rep)[:N_LOOP]
     tom_arr = modal_tom(bars=1.5, gated=True, tail_pad_samples=n_vac_val)
+    bell_arr = iron_bell_theme()
     ns_out = dict(stems)
     ns_out.update(
         t=t_arr, saw_a=saw_a_arr, saw_b=saw_b_arr,
-        ph_k=ph_k_arr, env_k=env_k_arr, tom=tom_arr,
+        ph_k=ph_k_arr, env_k=env_k_arr, tom=tom_arr, iron_bell=bell_arr, bell=bell_arr,
         acid=acid_arr, acid_rev=acid_rev_arr,
         iron=stems["iron"], hoover=stems["hoover"],
         turn=stems["turn"], fdn_tail=stems["fdn_tail"] * 0.24,
         fdn_build=fdn_build_arr, fdn_break=fdn_break_arr,
         fdn_outro=fdn_outro_arr,
-        drone=stereo(np.sin(2.0 * np.pi * ROOT_HZ * t_arr) * 0.22),
+        drone=stereo(np.sin(2.0 * np.pi * ROOT_HZ * t_arr) * 0.14),
         pad=pad_arr, stab=stab_arr, n_vac=n_vac_val, bar_cut=bar_cut_val,
-        turn_win=turn_win_arr, fade_out=fade_out_arr, drums=drums_arr,
+        turn_win=turn_win_arr, fade_out=fade_out_arr, drums=drums_arr, kit=kit_arr,
     )
     return ns_out
 
@@ -1205,6 +1296,7 @@ def verify_hud_symbols(stems: dict[str, np.ndarray]) -> int:
                 for m in (ns_fresh.get("mix"), ns_seq.get("mix")):
                     assert m is not None and m.shape == (N_LOOP, 2), f"Event {{ev.get('section')}} mix shape mismatch"
                     assert np.all(np.isfinite(m)) and np.max(np.abs(m)) > 0.005, f"Event {{ev.get('section')}} signal check failed"
+                assert np.allclose(ns_fresh["mix"], ns_seq["mix"], atol=1e-5), f"Event {{ev.get('section')}} fresh-vs-seq state drift!"
                 checked += 1
     if not ran_json:
         # Standalone GitHub copy fallback: verify core namespace + fdn_outro + cut_tail + mute_bar parity!
@@ -1222,6 +1314,11 @@ def verify_hud_symbols(stems: dict[str, np.ndarray]) -> int:
             assert arr.shape == (N_LOOP, 2), f"{{name}} must be stereo ({{N_LOOP}}, 2), got {{arr.shape}}"
             assert np.all(np.isfinite(arr)) and np.max(np.abs(arr)) > 0.005, f"{{name}} failed signal check"
             checked += 1
+    # Assert anvil_stutter with tail_pad_samples=n_vac survives cut_tail() with non-zero RMS!
+    _as_surv = cut_tail(anvil_stutter(2, 16, tail_pad_samples=ns_base["n_vac"]), ns_base["n_vac"])
+    assert float(np.sqrt(np.mean(_as_surv * _as_surv))) > 1e-4, "anvil_stutter was zeroed by cut_tail!"
+    _as_bar = anvil_stutter(2, 16, at_bar=ns_base["bar_cut"])
+    assert float(np.sqrt(np.mean(_as_bar[ns_base["bar_cut"]] ** 2))) > 1e-4, "anvil_stutter(at_bar=bar_cut) missed bar_cut!"
     return checked
 
 

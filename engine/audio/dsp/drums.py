@@ -43,7 +43,7 @@ def synth_kick(
     profiles = {
         "berlin":     dict(dur=0.28, f_end=43.65, f_punch=160.0, tau_p=0.015, tau_b=0.115, click=0.46, drive=1.55, bp=(1600, 4400)),
         "rave":       dict(dur=0.27, f_end=45.0,  f_punch=185.0, tau_p=0.013, tau_b=0.112, click=0.48, drive=2.05, bp=(1600, 6200)),
-        "industrial": dict(dur=0.29, f_end=43.65, f_punch=210.0, tau_p=0.011, tau_b=0.125, click=0.58, drive=3.6,  bp=(1200, 5800)),
+        "industrial": dict(dur=0.29, f_end=43.65, f_punch=205.0, tau_p=0.012, tau_b=0.120, click=0.34, drive=2.85, bp=(1100, 3900)),
         "cyberpunk":  dict(dur=0.30, f_end=41.2,  f_punch=150.0, tau_p=0.018, tau_b=0.132, click=0.44, drive=2.6,  bp=(1500, 5400)),
         "hypnotic":   dict(dur=0.28, f_end=44.0,  f_punch=125.0, tau_p=0.015, tau_b=0.110, click=0.28, drive=1.6,  bp=(1400, 4200)),
     }
@@ -68,11 +68,15 @@ def synth_kick(
     click_n = int(0.014 * sr)
     click = rng.standard_normal(click_n) * np.exp(-np.arange(click_n) / (0.0028 * sr))
     click = butter_filter(click, list(p["bp"]), "band", order=2, sr=sr)
+    # 1.0ms raised-cosine attack ramp prevents harsh 1-sample polarity-flip transient spikes!
+    c_rn = min(click_n // 3, max(12, int(0.0010 * sr)))
+    click[:c_rn] *= 0.5 * (1.0 - np.cos(np.pi * np.linspace(0.0, 1.0, c_rn)))
 
     sig = body.copy()
     sig[:knock_n] += knock * (0.34 * vel)
     sig[:click_n] += click * (p["click"] * vel)
     sig = soft_clip(sig, drive=p["drive"] * (0.85 + 0.25 * vel), sr=sr, oversample=4)
+    sig = butter_filter(sig, 9600.0, "low", order=2, sr=sr)
     # Single gentle 28 Hz sub-clean HPF (no redundant cascaded HPF phase smear!)
     sig = butter_filter(sig, 28.0, "high", order=2, sr=sr)
     # Gentle smooth tail fade preventing any end-of-buffer discontinuity

@@ -89,8 +89,8 @@ def instrument_step_time_sec(
     """
     t = step_idx * step_dur
     is_off_16th = (step_idx % 2 == 1)
-    # Authentic 55-56% MPC 16th-note swing (+16 to +20 ms on odd 16ths) + organic per-instrument pocket!
-    swing_amt = float(np.clip(swing * 0.88, 0.0, 0.205))
+    # Authentic 55-58% MPC 16th-note swing (+12 to +22 ms on odd 16ths) + organic push-pull per-instrument pocket!
+    swing_amt = float(np.clip(swing * 0.96, 0.0, 0.26))
 
     if instrument in ("kick", "sub"):
         pocket_ms = 0.0
@@ -107,10 +107,10 @@ def instrument_step_time_sec(
         jitter_sigma = 2.4
         sw = 0.0
     elif instrument == "ride":
-        # Laid-back 909 club ride pocket (+5.8ms on offbeat 8ths + 56% swing on 16ths + +-3.0ms humanize)
-        pocket_ms = 5.8 if (step_idx % 4 == 2) else 1.5
-        jitter_sigma = min(3.4, max(2.2, humanize_ms * 0.36))
-        sw = swing_amt * 0.98 if is_off_16th else 0.0
+        # Push-pull driving 909 club ride pulled slightly EARLY (-4.8 ms) against laid-back swung hats (+5.8 ms) — kills grid stiffness!
+        pocket_ms = -4.8 if (step_idx % 4 == 2) else -1.8
+        jitter_sigma = min(3.2, max(2.0, humanize_ms * 0.34))
+        sw = swing_amt * 0.65 if is_off_16th else 0.0
     elif instrument == "hats":
         pocket_ms = 5.6 if (step_idx % 4 == 2) else 1.8
         jitter_sigma = min(3.5, max(2.2, humanize_ms * 0.38))

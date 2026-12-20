@@ -152,16 +152,19 @@ def prepare_jury_packet(render_dir: Path, db_path: Path | None = None, revision_
     long_events = long_code_meta.get("events", [])
     short_sections = json.loads(code_short_path.read_text(encoding="utf-8")).get("sections", []) if code_short_path.exists() else []
 
-    # 1. Extract representative keyframes from EVERY section of Long MP4
-    #    For Drop 2 sections with a mid-section fakeout bar, capture the post-fakeout FULL PEAK CLIMAX beat
-    #    (start + 72% of section) so Drop 2's flagship visual showcases full peak energy rather than a cutout bar!
+    # 1. Clean stale frames from previous revisions before extracting fresh section keyframes
+    for old_fp in frames_dir.glob("*.png"):
+        old_fp.unlink(missing_ok=True)
     long_frames: List[str] = []
     if long_mp4.exists() and long_sections:
         for idx, sec in enumerate(long_sections):
             s0 = float(sec["start_sec"])
             s1 = float(sec["end_sec"])
-            if sec.get("kick_fakeout_bar") is not None:
-                mid_t = s0 + (s1 - s0) * 0.72
+            if sec.get("kick_fakeout_bar") is not None or sec.get("fakeout_bar") is not None:
+                mid_t = s0 + (s1 - s0) * 0.65
+            elif sec.get("cutout_bar") is not None:
+                # Sample full active Drop 1 slam (not dead on the Bar-8 cutout downbeat!)
+                mid_t = s0 + (s1 - s0) * 0.36
             else:
                 mid_t = (s0 + s1) * 0.5
             fp = frames_dir / f"long_{idx + 1:02d}_{sec['name'].lower()}.png"
@@ -179,10 +182,20 @@ def prepare_jury_packet(render_dir: Path, db_path: Path | None = None, revision_
                 t_build = (float(ss["start_sec"]) + float(ss["end_sec"])) * 0.45
                 break
         t_drop = s_dur * 0.65
+        has_clx = False
+        t_clx = s_dur * 0.82
         for ss in short_sections:
             if "drop" in ss["name"].lower() or "peak" in ss["name"].lower():
-                t_drop = (float(ss["start_sec"]) + float(ss["end_sec"])) * 0.45
-        for label, ts in [("01_hook", t_hook), ("02_build", t_build), ("03_drop", t_drop)]:
+                if ss.get("kick_switch_after") is not None:
+                    has_clx = True
+                    t_drop = float(ss["start_sec"]) + (float(ss["end_sec"]) - float(ss["start_sec"])) * 0.28
+                    t_clx = float(ss["start_sec"]) + (float(ss["end_sec"]) - float(ss["start_sec"])) * 0.72
+                else:
+                    t_drop = (float(ss["start_sec"]) + float(ss["end_sec"])) * 0.45
+        short_picks = [("01_hook", t_hook), ("02_build", t_build), ("03_drop", t_drop)]
+        if has_clx:
+            short_picks.append(("04_climax", t_clx))
+        for label, ts in short_picks:
             fp = frames_dir / f"short_{label}.png"
             if _extract_frame(short_mp4, ts, fp):
                 short_frames.append(str(fp))
@@ -213,31 +226,41 @@ def prepare_jury_packet(render_dir: Path, db_path: Path | None = None, revision_
         import yaml
         db = CatalogDB(Path(db_path))
         others = [r for r in db.list_tracks() if r["track_id"] != current_tid]
-        tracks_cfg_dir = Path(db_path).parent.parent / "configs" / "tracks"
+        tracks_cfg_dir = Path(db_path).parent / "configs" / "tracks"
         for r in others[-5:]:
             # Load genuine track YAML/resolved metadata so catalog_history NEVER fabricates cross-track collisions!
             t_accent = None
+            t_secondary = None
             t_hook = None
+            t_cam = r["shader_biome"]
             t_title_pat = f"{r['subgenre']}_{int(round(float(r['bpm'])))}bpm"
-            t_meta_p = Path(r.get("output_dir") or "") / "publish_meta.json"
-            t_res_p = Path(r.get("output_dir") or "") / "track_resolved.yaml"
-            cand_yamls = [t_res_p] + (list(tracks_cfg_dir.glob(f"{r['track_id']}*.yaml")) if tracks_cfg_dir.exists() else [])
+            r_dir_str = r.get("render_dir") or r.get("output_dir") or ""
+            t_meta_p = Path(r_dir_str) / "publish_meta.json" if r_dir_str else None
+            t_res_p = Path(r_dir_str) / "track_resolved.yaml" if r_dir_str else None
+            cand_yamls = ([t_res_p] if t_res_p else []) + (list(tracks_cfg_dir.glob(f"{r['track_id']}*.yaml")) if tracks_cfg_dir.exists() else [])
             for yp in cand_yamls:
                 if yp and yp.exists():
                     try:
                         ydata = yaml.safe_load(yp.read_text(encoding="utf-8")) or {}
                         t_accent = ydata.get("accent_hex") or t_accent
+                        t_secondary = ydata.get("secondary_hex") or t_secondary
                         t_hook = ydata.get("short_hook_title") or t_hook
+                        t_cam = ydata.get("camera_archetype") or t_cam
                         break
                     except Exception:
                         pass
-            if t_meta_p.exists():
+            if t_meta_p and t_meta_p.exists():
                 try:
                     mdata = json.loads(t_meta_p.read_text(encoding="utf-8"))
                     t_title_pat = mdata.get("youtube_long", {}).get("title") or t_title_pat
                     t_hook = mdata.get("short_vertical", {}).get("hook_overlay") or t_hook
+                    if mdata.get("primary_palette"):
+                        t_accent = mdata["primary_palette"]
+                    if mdata.get("camera_archetype"):
+                        t_cam = mdata["camera_archetype"]
                 except Exception:
                     pass
+            pal_str = t_accent if (t_accent and "/" in str(t_accent)) else (f"{t_accent} / {t_secondary}" if (t_accent and t_secondary) else (t_accent or "#FF3E20"))
             recent_tracks.append({
                 "track_id": r["track_id"],
                 "title": r["title"],
@@ -249,8 +272,8 @@ def prepare_jury_packet(render_dir: Path, db_path: Path | None = None, revision_
                 "lufs": r["lufs"],
                 "title_pattern": t_title_pat,
                 "short_hook_overlay": t_hook or f"{r['title']} // {r['subgenre']}",
-                "primary_palette": t_accent or "#39FF14",
-                "camera_archetype": r["shader_biome"],
+                "primary_palette": pal_str,
+                "camera_archetype": t_cam,
             })
     history_path = packet_dir / "catalog_history.json"
     history_path.write_text(json.dumps(recent_tracks, indent=2, ensure_ascii=False), encoding="utf-8")
