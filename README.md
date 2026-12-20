@@ -55,6 +55,7 @@ python 0xrave.py render configs/tracks/0x001_neon_protocol.yaml
 | ID | Track | Subgenre | BPM | Key | Watch | Standalone 16-bit Script |
 |---|---|---|---:|---|---|---|
 | `0x001` | **NEON PROTOCOL** | Berlin Dark Techno | 138 | F Phrygian (`43.65 Hz`) | [1080p60](https://www.youtube.com/watch?v=exlskznMCQU) · [Short](https://youtube.com/shorts/YpyFPypU-MM) | [`tracks/track_0x001_neon_protocol.py`](tracks/track_0x001_neon_protocol.py) |
+| `0x002` | **BRUTE FORCE** | Raw Gym Hardstyle | 152 | E Harmonic Minor (`41.20 Hz`) | [1080p60](https://www.youtube.com/watch?v=nK0H6Jxu3Ww) · [Short](https://youtube.com/shorts/j623YpLi8j0) | [`tracks/track_0x002_brute_force.py`](tracks/track_0x002_brute_force.py) |
 
 ---
 
