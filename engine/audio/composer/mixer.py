@@ -157,7 +157,7 @@ def mix_and_master_rack(
                 is_steppe_g = "steppe" in str(cfg.get("subgenre", ""))
                 g = np.linspace(0.60, 0.72, n_s) if is_steppe_g else np.linspace(0.72, 0.82, n_s)
                 rv_env[s0:s1] = 0.80
-        sec_gain[s0:s1] = g
+        sec_gain[s0:s1] = g * float(sec.extra.get("level") or 1.0)
 
         # Smooth 15ms boundary ramp preventing clicks
         rn = min(int(0.015 * sr), n_s // 4)
@@ -450,6 +450,7 @@ def mix_and_master_rack(
                 # Smooth organic pre-drop suction on Steppe tracks vs metallic warehouse anvil strike on Hardstyle!
                 ping = np.zeros((vn, 2), dtype=np.float64)
                 is_steppe = "steppe" in str(cfg.get("subgenre", ""))
+                is_blow_off = str(cfg.get("vacuum_style") or "") == "blow_off"
                 rev_n = min(vn, int(round(ctx.beat_dur * 0.72 * sr)))
                 dry_gap_n = min(vn // 4, int(round((0.12 if is_steppe else 0.095) * sr)))
                 if is_steppe:
@@ -462,6 +463,10 @@ def mix_and_master_rack(
                         rev_cr = butter_filter(np.column_stack([cs_n + ss_n, cs_n - ss_n]), [900.0, 9500.0], "band", order=2, sr=sr)
                         rev_cr *= (np.power(ts_u, 2.2) * (1.0 - np.power(np.clip((ts_u - 0.88) / 0.12, 0.0, 1.0), 2.0)) * 0.22)[:, None]
                         ping[vn - suck_n:vn] += rev_cr
+                elif is_blow_off:
+                    # Boost cut: her şey susar, yalnız turbo blow-off (fx kanalı) duyulur
+                    fx_slots = [s for s, r in slot_roles.items() if r == "fx" and s in post_slots]
+                    ping += sum(post_slots[s][v0:v1] for s in fx_slots)
                 else:
                     if rev_n > 64 and vn > dry_gap_n + rev_n:
                         tr = np.arange(rev_n, dtype=np.float64) / sr
@@ -484,7 +489,7 @@ def mix_and_master_rack(
                         ping[p_idx:p_idx + p_len, 0] += p_sig * 0.90
                         ping[p_idx:p_idx + p_len, 1] += p_sig * 1.10
                 vac_out = hp_ghost + air_swell + ping
-                if dry_gap_n > 32 and not is_steppe:
+                if dry_gap_n > 32 and not is_steppe and not is_blow_off:
                     vac_out[-dry_gap_n:] *= np.linspace(1.0, 0.12, dry_gap_n)[:, None]
                 xf_v = min(int(0.016 * sr), vn // 5)
                 wv = np.ones((vn, 1), dtype=np.float64)

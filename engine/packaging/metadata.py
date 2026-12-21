@@ -72,12 +72,12 @@ SUBGENRE_META = {
         "extra_yt_tags": ["neurofunk", "drum and bass", "174 bpm", "reese bass", "python dsp", "0xRAVE"],
     },
     "phonk_techno": {
-        "label": "Phonk Techno",
-        "full_label": "Drift Phonk Hard Techno",
-        "club_vibe": "midnight street tunnel",
-        "tiktok_vibe": "midnight tunnel",
-        "tags": ["#python", "#phonk", "#hardtechno", "#creativecoding", "#dsp"],
-        "reels_tags": ["#creativecoding", "#phonk", "#hardtechno", "#pythoncode", "#sounddesign"],
+        "label": "Drift Phonk",
+        "full_label": "Night Drive Drift Phonk",
+        "club_vibe": "midnight highway drive",
+        "tiktok_vibe": "midnight highway",
+        "tags": ["#python", "#phonk", "#driftphonk", "#creativecoding", "#dsp"],
+        "reels_tags": ["#creativecoding", "#phonk", "#driftphonk", "#pythoncode", "#sounddesign"],
         "extra_yt_tags": ["drift phonk", "phonk techno", "python dsp", "no ai music", "0xRAVE"],
     },
     "cyberpunk_ebm": {
@@ -118,6 +118,15 @@ BIOME_PROSE = {
     "brutalist_matrix": "custom 60 FPS 3D brutalist monolith GLSL shader",
     "voronoi_plasma": "custom 60 FPS volumetric Voronoi plasma GLSL shader",
     "particle_tunnel": "custom 60 FPS 3D volumetric particle warp GLSL shader",
+    "night_highway": "custom 60 FPS 3D raymarched night highway, wet asphalt & neon tunnel GLSL shader",
+}
+
+
+# Açıklamadaki "Previous Release" satırı: yeni parça yayınlanınca buraya eklenir
+PUBLISHED_RELEASES = {
+    1: ("NEON PROTOCOL", "https://www.youtube.com/watch?v=exlskznMCQU"),
+    2: ("BRUTE FORCE", "https://www.youtube.com/watch?v=nK0H6Jxu3Ww"),
+    3: ("TURAN PULSE", "https://www.youtube.com/watch?v=Ys5DxD5PQ1E"),
 }
 
 
@@ -358,12 +367,12 @@ def generate_metadata_packet(
     except Exception:
         tid_num = 1
     next_tid = f"0x{tid_num + 1:03d}"
-    if tid_num <= 1:
+    prev_num = max((n for n in PUBLISHED_RELEASES if n < tid_num), default=None)
+    if prev_num is None:
         series_line = ""
-    elif tid_num == 2:
-        series_line = "Previous Release [0x001 — NEON PROTOCOL]: https://www.youtube.com/watch?v=exlskznMCQU\n"
     else:
-        series_line = "Previous Release [0x002 — BRUTE FORCE]: https://www.youtube.com/watch?v=nK0H6Jxu3Ww\n"
+        prev_title, prev_url = PUBLISHED_RELEASES[prev_num]
+        series_line = f"Previous Release [0x{prev_num:03x} — {prev_title}]: {prev_url}\n"
 
     eng_note_raw = cfg.get("engineering_note")
     if eng_note_raw:

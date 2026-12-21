@@ -418,6 +418,20 @@ def _extract_rack_thumb_lines(cfg: Dict[str, Any]) -> Tuple[List[List[Tuple[str,
         ]
         return lines_a, lines_b
 
+    # Drift phonk: cowbell oranı, 808 ve motorun ateşleme frekansı (engine/audio/rack/phonk_drive.py ile aynı)
+    if any(isinstance(v, dict) and v.get("module") == "cowbell_lead" for v in rack.values()):
+        b_drv = round(float(bass_spec.get("drive", 2.6)), 1) if bass_spec else 2.6
+        b_drv = round(float((rack.get("bass") or {}).get("drive", b_drv)), 1)
+        lines_a = [
+            [("bell=", "w"), ("sq", "fn"), ("(f)+", "w"), ("sq", "fn"), ("(f*", "w"), ("1.504", "num"), (")", "w")],
+            [("b=", "w"), ("tanh", "fn"), ("(", "w"), ("sin", "fn"), ("(ph)*", "w"), (f"{b_drv}", "num"), (")", "w")],
+        ]
+        lines_b = [
+            [("fire=rpm/", "w"), ("60", "num"), ("*cyl/", "w"), ("2", "num")],
+            [("rev=", "w"), ("exp", "fn"), ("(-ph*", "w"), ("5.5", "num"), (")", "w")],
+        ]
+        return lines_a, lines_b
+
     # True A/B Formula Differentiation aligned 1:1 with raw_tok_kick() & gated_zaag_kick() (short crisp mobile-readable expressions!)
     k_zaag = round(k_drv * 1.15, 2)
     lines_a = [
@@ -574,7 +588,7 @@ def _render_v6_split_ab_thumb(
             # Studio-grade glowing DSP oscilloscope + enlarged mobile-readable sub-caption!
             draw.rounded_rectangle([tx0 + 22, ty0 + 186, tx1 - 22, ty1 - 18], radius=12, fill=(10, 14, 24, 236), outline=(*gold, 150), width=2)
             f_sub_a = _load_font(fonts_dir, mono, 26)
-            draw.text((tx0 + 36, ty0 + 195), "49 Hz WAR KICK · DOMBRA", font=f_sub_a, fill=(*gold, 245))
+            draw.text((tx0 + 36, ty0 + 195), str(cfg.get("thumb_scope_label_a") or "49 Hz WAR KICK · DOMBRA"), font=f_sub_a, fill=(*gold, 245))
             img = _draw_card_oscilloscope(
                 img, (tx0 + 30, tx1 - 30), ty0 + 322, amp=82,
                 outer_col=crimson, core_col=gold, phase_shift=0.0,
@@ -677,7 +691,7 @@ def _render_v6_split_ab_thumb(
             # Studio-grade glowing Khöömei throat-singing formant oscilloscope + enlarged mobile label!
             draw.rounded_rectangle([tx0 + 22, ty0 + 186, tx1 - 22, ty1 - 18], radius=12, fill=(8, 16, 26, 236), outline=(*b_accent, 165), width=2)
             f_sub_b = _load_font(fonts_dir, mono, 26)
-            draw.text((tx0 + 36, ty0 + 195), "KHÖÖMEI F1 · F2 · F3", font=f_sub_b, fill=(*b_accent, 245))
+            draw.text((tx0 + 36, ty0 + 195), str(cfg.get("thumb_scope_label_b") or "KHÖÖMEI F1 · F2 · F3"), font=f_sub_b, fill=(*b_accent, 245))
             img = _draw_card_oscilloscope(
                 img, (tx0 + 30, tx1 - 30), ty0 + 322, amp=82,
                 outer_col=b_accent, core_col=b_volt, phase_shift=0.35,

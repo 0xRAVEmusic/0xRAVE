@@ -189,6 +189,14 @@ def master_audio(
         side_s = butter_filter(side_s, 200.0, "high", order=4, sr=sr)
         x = np.column_stack([mid_s + side_s, mid_s - side_s])
         x = mono_maker(x, cutoff_hz=110.0, sr=sr)
+    elif prof == "car_bass":
+        # Araba sistemi: <28 Hz gereksiz enerji atılır, kabinin zaten yükselttiği 46 Hz hafif, panelleri boğan 300 Hz kısılır
+        x = butter_filter(x, 28.0, "high", order=3, sr=sr)
+        x = peaking_eq(x, freq_hz=46.0, gain_db=-1.0, q=0.9, sr=sr)
+        x = peaking_eq(x, freq_hz=300.0, gain_db=-1.4, q=1.0, sr=sr)
+        x = peaking_eq(x, freq_hz=3200.0, gain_db=-0.8, q=1.2, sr=sr)
+        x = butter_filter(x, 18400.0, "low", order=2, sr=sr)
+        x = mono_maker(x, cutoff_hz=120.0, sr=sr)
     else:  # club_balanced / melodic_wide
         x = butter_filter(x, 26.0, "high", order=3, sr=sr)
         x = peaking_eq(x, freq_hz=220.0, gain_db=-1.2, q=0.95, sr=sr)

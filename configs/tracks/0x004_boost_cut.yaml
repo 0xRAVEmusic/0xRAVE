@@ -1,0 +1,107 @@
+# 0x004 — BOOST CUT: gece sürüşü için drift phonk (0xRAVE v6 Modular Rack)
+#   - 140 BPM, F# Phrygian (46.25 Hz kök), i-i-VI-bII yürüyen 808 bas; drop 2 yarım tempo başlar
+#   - 808 cowbell kancası + 9 sesli supersaw + formant koro breakdown
+#   - İmza ses: formülle üretilen motor devri, turbo ıslığı ve drop öncesi blow-off
+# Enstrüman, desen ve bölüm düzeni ön ayardan gelir: configs/presets/phonk_techno.yaml
+preset: "phonk_techno"
+track_id: "0x004"
+title: "BOOST CUT"
+subgenre: "phonk_techno"
+seed: 7404
+github_repo_url: "https://github.com/0xRAVEmusic/0xRAVE"
+camera_archetype: "night_highway_chase_and_neon_tunnel_drift"
+
+yt_title_override: "I Coded Night Drive Phonk in Pure Python | BOOST CUT"
+yt_short_title_override: "Night Drive Phonk, 100% Python (0% AI)"
+short_hook_title: "NO DAW · NO SAMPLES\n140 BPM PHONK IN PYTHON"
+short_layer2_title: "808 SLIDE BASS\nF# PHRYGIAN"
+short_build_title: "ENGINE REV = FIRING PULSES\nRPM / 60 * CYL / 2"
+short_drop_title: "COWBELL + 9-VOICE SUPERSAW\n100% PYTHON MATH"
+short_climax_title: "FULL THROTTLE\n100% PURE PYTHON DSP"
+thumb_headline_a: ["NO SAMPLES.", "JUST PYTHON."]
+thumb_headline_b: ["CODED", "NIGHT DRIVE."]
+
+extra_tags:
+  - "phonk"
+  - "drift phonk"
+  - "night drive"
+  - "car music"
+  - "night drive music"
+  - "bass boosted"
+  - "phonk techno"
+  - "cowbell"
+  - "808 bass"
+  - "python music"
+  - "python dsp"
+  - "creative coding"
+  - "coding music"
+  - "no ai music"
+  - "no samples"
+  - "0xRAVE"
+
+engineering_note: |
+  - Drop 1 ({d1_ts}): two PolyBLEP squares at a 1:1.504 ratio make the cowbell hook, over a phase-continuous sliding 808 in {key_str} ({root_f1} Hz root).
+  - Breakdown ({br_ts}): detuned saws through three vocal-tract formants form the choir (no recorded voice), while a synthesized car passes by with Doppler shift.
+  - Drop 2 ({d2_ts}): half-time 808 weight under a 9-voice supersaw. The {fk_ts} boost cut mutes kick and bass for a rev limiter and a blow-off valve, then full throttle at {clx_ts}.
+
+pinned_comment_long: |
+  The engine, turbo and blow-off are math too, not recordings. Best moment: the boost cut at {fk_ts}?
+
+pinned_comment_short: >-
+  Every sound here is Python, even the engine. Full track + 4-bar DSP code in Related Video ↙
+
+tiktok_caption_override: |
+  Night drive phonk coded in pure Python. The engine and turbo are math too (0 samples, 0% AI Audio). #python #phonk #driftphonk #nightdrive #creativecoding
+
+reels_caption_override: |
+  Night drive phonk coded in pure Python (0 samples, 0% AI Audio).
+  Send this to someone who always drives at night.
+
+  Cowbell = two square waves at 1:1.504. Engine = firing pulses at rpm / 60 * cylinders / 2.
+  Track: 0xRAVE — BOOST CUT (0x004).
+
+  #python #phonk #driftphonk #nightdrive #creativecoding #sounddesign
+
+thumb_scope_label_a: "46 Hz 808 · COWBELL"
+thumb_scope_label_b: "ENGINE = FIRING PULSES"
+
+signal_flow_override: |
+  Kick, sliding 808, cowbell, supersaw, choir, engine and turbo are all synthesized from raw math in {key_str} ({root_f1} Hz fundamental), with 3 ms lookahead sidechain ducking and mono sub-bass below 120 Hz for car subwoofers.
+  The linked GitHub script runs a self-contained NumPy/SciPy 4-bar core. The full {total_bars_long}-bar master uses Numba synthesis and 4x-oversampled true-peak limiting ({lufs_meas} LUFS / {tp_meas} dBTP, 48 kHz / 24-bit), driving a {biome_prose}.
+
+short_excerpt_label: "808 Cowbell Hook + 46.2 Hz Kick → WAV"
+short_excerpt_override: |
+  import numpy as np; from scipy.io import wavfile
+  SR = 48000; st = 60 / {bpm} / 4; n = int(SR * st * 16); mix = np.zeros(n); t = np.arange(int(SR * 0.2)) / SR
+  def add(step, s): p = int(step * st * SR); m = min(n - p, len(s)); mix[p:p+m] += s[:m]
+  for s in (0, 4, 8, 12): add(s, np.tanh(np.sin(np.cumsum(2*np.pi*(58+120*np.exp(-t/0.012))/SR))*np.exp(-t/0.062)*2.4))
+  for s, r in ((0,1), (3,1), (6,1), (8,4/3), (11,16/15), (14,1)):
+      f = {root_f1} * 8 * r; sq = np.sign(np.sin(2*np.pi*f*t)) + np.sign(np.sin(2*np.pi*f*1.504*t))
+      add(s, np.tanh(sq * np.exp(-t/0.05)) * 0.3)
+  wavfile.write('{slug}_1bar.wav', SR, (np.tile(mix / np.abs(mix).max(), 4) * 30000).astype(np.int16))
+
+inline_code_override: |
+  import numpy as np
+  from scipy.io import wavfile
+  SR, BPM = 48000, {bpm}
+  st = 60 / BPM / 4
+  n = int(SR * st * 32)
+  mix = np.zeros(n)
+  t = np.arange(int(SR * 0.2)) / SR
+  def add(step, s, g=1.0):
+      p = int(step * st * SR); m = min(n - p, len(s)); mix[p:p + m] += s[:m] * g
+  # Kick: pitch-dropped sine into tanh
+  kick = np.tanh(np.sin(np.cumsum(2 * np.pi * (58 + 120 * np.exp(-t / 0.012)) / SR)) * np.exp(-t / 0.062) * 2.4)
+  # 808: long sine with tanh harmonics
+  tb = np.arange(int(SR * st * 6)) / SR
+  b808 = np.tanh(np.sin(2 * np.pi * {root_f1} * tb) * np.exp(-tb / 0.6) * 2.0)
+  # Cowbell: two square waves at 1:1.504
+  def bell(r):
+      f = {root_f1} * 8 * r
+      sq = np.sign(np.sin(2 * np.pi * f * t)) + np.sign(np.sin(2 * np.pi * f * 1.504 * t))
+      return np.tanh(sq * np.exp(-t / 0.05))
+  for bar in (0, 16):
+      for s in (0, 4, 8, 12): add(bar + s, kick)
+      for s in (2, 10): add(bar + s, b808, 0.6)
+      for s, r in ((0, 1), (3, 1), (6, 1), (8, 4/3), (11, 16/15), (14, 1)): add(bar + s, bell(r), 0.3)
+  wavfile.write('{slug}_2bar.wav', SR, (mix / np.abs(mix).max() * 30000).astype(np.int16))

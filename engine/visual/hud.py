@@ -995,7 +995,7 @@ class LiveCodeHUD:
         is_switched = bool(code_event.get("switched")) or ("zaag" in code_joined.lower()) or ("gallop" in code_joined.lower())
         sw_mod = str(((self.cfg.get("rack") or {}).get("kick") or {}).get("switch_module") or "").lower()
         sw_kick_lbl = "HORDE KICK" if "gallop" in sw_mod else ("ZAAG KICK" if ("zaag" in sw_mod or not sw_mod) else sw_mod.replace("_", " ").upper()[:12])
-        dyn_kick_lbl = sw_kick_lbl if is_switched else self.slot_labels["kick"]
+        dyn_kick_lbl = sw_kick_lbl if (is_switched and not self.cfg.get("climax_badge")) else self.slot_labels["kick"]
         # Deterministic Slot 2 breakdown substitution (PIANO / KOPUZ) across Breakdown & Build 2 (ZERO slot jumping!)
         if "piano" in live_layers and "bass" not in live_layers:
             dyn_bass_lbl = "PIANO"
@@ -1335,7 +1335,7 @@ class LiveCodeHUD:
         is_layer1 = (not is_drop) and (not is_build) and ("LAYER_01" in sec_up)
         sw_mod_s = str(((self.cfg.get("rack") or {}).get("kick") or {}).get("switch_module") or "").lower()
         sw_skick_lbl = "HORDE KICK" if "gallop" in sw_mod_s else ("ZAAG KICK" if ("zaag" in sw_mod_s or not sw_mod_s) else sw_mod_s.replace("_", " ").upper()[:12])
-        dyn_skick = sw_skick_lbl if is_short_climax else self.slot_labels["kick"]
+        dyn_skick = sw_skick_lbl if (is_short_climax and not self.cfg.get("climax_badge")) else self.slot_labels["kick"]
         n_stages = 5 if bool(self.cfg.get("short_climax_title")) else max(4, len(self.sections))
         if is_short_climax:
             hook_txt = str(self.cfg.get("short_climax_title"))
@@ -1483,7 +1483,7 @@ class LiveCodeHUD:
         scode_joined = " ".join(raw_lines)
         scale_disp = str(self.cfg.get("scale", "harmonic_minor")).replace("harmonic_minor", "HARM MINOR").replace("_", " ").upper()
         key_short = f"{str(self.cfg.get('key', 'E')).upper()} {scale_disp}"
-        sw_badge = "HORDE SWITCH" if "gallop" in sw_mod_s else "ZAAG SWITCH"
+        sw_badge = str(self.cfg.get("climax_badge") or ("HORDE SWITCH" if "gallop" in sw_mod_s else "ZAAG SWITCH"))
         if is_layer1:
             stat_txt = f"{bpm} BPM · {key_short}"
         elif is_short_climax or "zaag" in scode_joined or "gallop" in scode_joined:
@@ -1571,7 +1571,7 @@ class LiveCodeHUD:
 
         rem_sw = max(0.0, float(self.short_climax_sec) - t_sec)
         if is_drop and (not is_short_climax) and rem_sw > 0.10 and bool(self.cfg.get("short_climax_title")):
-            sw_txt = f">>> KICK SWITCH IN {rem_sw:.1f}s"
+            sw_txt = f">>> {self.cfg.get('climax_badge') or 'KICK SWITCH'} IN {rem_sw:.1f}s"
             f_sw = self._fit_font(sw_txt, 36, panel_w - 48, self.mono_list)
             sw_w = int(draw.textlength(sw_txt, font=f_sw))
             sw_box_w = sw_w + 48

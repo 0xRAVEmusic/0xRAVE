@@ -291,6 +291,8 @@ def build_rack_hud_events(
                         cand_sw = f"mix = {k_sym} + {d_tok} + sweep_lpf(duck({b_sym}, {k_sym}), {int(round(c0))}, {int(round(c1))})"
                     else:
                         cand_sw = f"mix = {k_sym} + sweep_lpf(duck({b_sym}, {k_sym}), {int(round(c0))}, {int(round(c1))})"
+                    if "fx" in slots_now and "drums" in slots_now:
+                        cand_sw = f"mix = {k_sym}+{'drums' if phase == 'C' else 'drums*0.6'}+fx+sweep_lpf(duck({b_sym}, {k_sym}), {int(round(c0))}, {int(round(c1))})"
                     if len(cand_sw) <= 56:
                         mix_ln = cand_sw
                 elif sec.is_outro and not is_short:
@@ -340,7 +342,7 @@ def build_rack_hud_events(
                     else:
                         note_txt = f"BUILD RISER: snare_roll({sec.n_bars} {bar_unit}) + swept LPF + {vac}b vacuum"
                 elif is_intro_sec and (not is_short) and phase == "B":
-                    note_txt = f"DRUMS ENTRY: 60% war percussion + bass LPF {int(round(c0))}->{int(round(c1))}Hz"
+                    note_txt = f"DRUMS ENTRY: 60% {'hats + clap' if str((rack_cfg.get('drums') or {}).get('module')) == 'phonk_kit' else 'war percussion'} + bass LPF {int(round(c0))}->{int(round(c1))}Hz"
                 elif is_intro_sec and (not is_short) and phase == "C":
                     note_txt = f"FULL GROOVE: 100% drums + bass LPF opening {int(round(c0))}->{int(round(c1))}Hz"
                 elif sec.is_outro and (not is_short) and phase == "A":

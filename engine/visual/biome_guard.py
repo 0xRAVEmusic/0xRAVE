@@ -17,6 +17,7 @@ ALL_BIOMES: List[str] = [
     "particle_tunnel",
     "cyber_grid_terrain",
     "turan_steppe_canyon",
+    "night_highway",
 ]
 
 REQUIRED_UNIFORMS = ("u_res", "u_cam_z", "u_beat_phase", "u_energy", "u_center_offset", "u_accent", "u_secondary", "u_fft")
