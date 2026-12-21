@@ -381,7 +381,8 @@ def _render_mobile_ctr_thumb(
     hl_b = cfg.get("thumb_headline_b") or ["NO DAW.", "PYTHON RAVE."]
     hl_a1, hl_a2 = str(hl_a[0]).upper(), str(hl_a[1] if len(hl_a) > 1 else "JUST PYTHON.").upper()
     hl_b1, hl_b2 = str(hl_b[0]).upper(), str(hl_b[1] if len(hl_b) > 1 else "PYTHON RAVE.").upper()
-    is_cool_primary = (crimson[1] > 165)  # e.g. Electric Volt #B8FF00 / Neon Green #39FF14
+    # Cool green/cyan primaries (`#B8FF00`) get cool-shadow grade; warm amber/gold (`#FFB300`) stays warm fiery-gold!
+    is_cool_primary = (crimson[1] > 165 and crimson[0] < 210)  # e.g. Electric Volt #B8FF00 / Neon Green #39FF14
 
     if variant == "A":
         # FLAGSHIP A (Full-Bleed Razor-Sharp Electric Volt 3D Cube — NO [222,222,222] flat highlight ceiling!):
@@ -550,6 +551,19 @@ def _extract_rack_thumb_lines(cfg: Dict[str, Any]) -> Tuple[List[List[Tuple[str,
     l_v = int(lead_spec.get("voices", 9))
     l_det = int(round(float(lead_spec.get("detune_cents", 28))))
 
+    # Valid real Python DSP math for Steppe thumbnails (ZERO undefined `avg` or invalid syntax, balanced right padding!)
+    has_dombra = any(isinstance(v, dict) and v.get("module") == "dombra_pluck" for v in rack.values())
+    if has_dombra:
+        lines_a = [
+            [("plk=", "w"), ("karplus", "fn"), ("(", "w"), ("196", "num"), (", ", "w"), (".994", "num"), (")", "w")],
+            [("k=", "w"), ("tanh", "fn"), ("(", "w"), ("sin", "fn"), ("(ph)*", "w"), (f"{k_drv}", "num"), (")", "w")],
+        ]
+        lines_b = [
+            [("b=", "w"), ("khoomei", "fn"), ("(", "w"), ("49", "num"), (", F1, F2)", "w")],
+            [("plk=", "w"), ("karplus", "fn"), ("(", "w"), ("196", "num"), (", ", "w"), (".994", "num"), (")", "w")],
+        ]
+        return lines_a, lines_b
+
     # True A/B Formula Differentiation aligned 1:1 with raw_tok_kick() & gated_zaag_kick() (short crisp mobile-readable expressions!)
     k_zaag = round(k_drv * 1.15, 2)
     lines_a = [
@@ -599,7 +613,8 @@ def _render_v6_split_ab_thumb(
     white = (254, 254, 255, 255)
     # Brightened +20% luminous cyan syntax tokens for crisp small-screen readability!
     cyan_fn = (146, 248, 255, 255)
-    is_cool_primary = (crimson[1] > 165)
+    # Cool green/cyan primaries (`#B8FF00`) get cool-shadow grade; warm amber/gold (`#FFB300`) stays warm fiery-gold!
+    is_cool_primary = (crimson[1] > 165 and crimson[0] < 210)
 
     heavy_disp = ["DisplayBlack.ttf", "SpaceGrotesk-Bold.ttf", "DisplayBold.ttf"]
     mono = ["JetBrainsMono-Bold.ttf", "CodeMono.ttf"]
@@ -616,21 +631,49 @@ def _render_v6_split_ab_thumb(
         # VARIANT A: Left Terminal Code Card (2 giant readable Python lines + tall EQ) | Cool Cyan-Shadow 3D Rave Cathedral!
         bw0, bh0 = base_bg.size
         # Crop lower 82% (y=0.16..0.98) to clear the thick horizontal black overhead beam out of the upper-right quadrant!
-        bg = base_bg.crop((int(bw0 * 0.04), int(bh0 * 0.16), bw0, int(bh0 * 0.98))).resize((w, h), Image.Resampling.LANCZOS)
-        bg = ImageEnhance.Color(bg).enhance(1.38)
-        bg = ImageEnhance.Contrast(bg).enhance(1.30)
-        bg = ImageEnhance.Brightness(bg).enhance(1.24)
-        bg = _aces_highlight_cap(bg, exposure=1.18, max_rgb=248.0)
+        # Shift warm Steppe/Canyon focal totem rightward (~x=0.74) by padding left dark scrim cleanly (ZERO card/headline overlap!)
+        if is_cool_primary:
+            bg = base_bg.crop((int(bw0 * 0.04), int(bh0 * 0.16), bw0, int(bh0 * 0.98))).resize((w, h), Image.Resampling.LANCZOS)
+            bg = ImageEnhance.Color(bg).enhance(1.38)
+            bg = ImageEnhance.Contrast(bg).enhance(1.30)
+            bg = ImageEnhance.Brightness(bg).enhance(1.24)
+            bg = _aces_highlight_cap(bg, exposure=1.18, max_rgb=248.0)
+        else:
+            # Strict 1.167 aspect-preserving crop (1056x905 -> 840x720) -> PERFECT circular Shanyrak (w/h = 1.00, ZERO horizontal squish!)
+            ch_a = int(bh0 * 0.84)
+            cw_a = int(round(ch_a * (840.0 / float(h))))
+            cx0_a = max(0, (bw0 - cw_a) // 2)
+            crop_a = base_bg.crop((cx0_a, int(bh0 * 0.03), cx0_a + cw_a, int(bh0 * 0.03) + ch_a)).resize((840, h), Image.Resampling.LANCZOS)
+            bg = Image.new("RGB", (w, h), (5, 7, 13))
+            bg.paste(crop_a, (w - 840, 0))
+            bg = ImageEnhance.Color(bg).enhance(1.30)
+            bg = ImageEnhance.Contrast(bg).enhance(1.24)
+            bg = ImageEnhance.Brightness(bg).enhance(1.04)
+            bg = _aces_highlight_cap(bg, exposure=1.00, max_rgb=238.0)
         arr_a = np.asarray(bg, dtype=np.float32) / 255.0
         arr_a = np.clip((arr_a - 0.020) / 0.980, 0.0, 1.0)
-        # Cool deep teal-cyan shadows so Acid-Volt headline & lime EQ bars pop with zero green-on-green clash!
-        arr_a[:, :, 0] = np.clip(arr_a[:, :, 0] * 0.72, 0.0, 1.0)
-        arr_a[:, :, 2] = np.clip(arr_a[:, :, 2] * 1.38 + arr_a[:, :, 1] * 0.28, 0.0, 1.0)
+        if is_cool_primary:
+            # Cool deep teal-cyan shadows so Acid-Volt headline & lime EQ bars pop with zero green-on-green clash!
+            arr_a[:, :, 0] = np.clip(arr_a[:, :, 0] * 0.72, 0.0, 1.0)
+            arr_a[:, :, 2] = np.clip(arr_a[:, :, 2] * 1.38 + arr_a[:, :, 1] * 0.28, 0.0, 1.0)
+        else:
+            # Deep obsidian-crimson shadow anchor + crisp golden highlights (zero muddy yellow fog!)
+            arr_a = np.power(np.clip(arr_a, 0.0, 1.0), 1.15)
+            arr_a[:, :, 0] = np.clip(arr_a[:, :, 0] * 1.03, 0.0, 0.94)
+            arr_a[:, :, 1] = np.clip(arr_a[:, :, 1] * 0.92, 0.0, 0.86)
+            arr_a[:, :, 2] = np.clip(arr_a[:, :, 2] * 1.04, 0.0, 0.92)
         yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-        # Deepened dark vignette across x=540..700 eliminates bright cyan vertical tangent touching `.PY` pill & card edge (`x=642`)!
-        left_scrim = 0.06 + 0.94 * np.power(np.clip((xx - 560.0) / 210.0, 0.0, 1.0), 1.18)
-        floor_dim = 1.0 - 0.18 * np.clip((yy - 460.0) / 220.0, 0.0, 1.0) * np.exp(-((xx - 920.0) / 260.0) ** 2)
-        arr_a = np.clip(arr_a * (left_scrim * floor_dim)[:, :, None], 0.0, 1.0)
+        # Smooth cubic smoothstep horizontal vignette spanning x=340..780px (ZERO hard vertical backdrop seam!)
+        if is_cool_primary:
+            left_scrim = 0.06 + 0.94 * np.power(np.clip((xx - 560.0) / 210.0, 0.0, 1.0), 1.18)
+            floor_dim = 1.0 - 0.18 * np.clip((yy - 460.0) / 220.0, 0.0, 1.0) * np.exp(-((xx - 920.0) / 260.0) ** 2)
+            arr_a = np.clip(arr_a * (left_scrim * floor_dim)[:, :, None], 0.0, 1.0)
+        else:
+            # Solid obsidian backdrop across x<=625px feathering smoothly to x=780px (ZERO ghostly pillar peeking behind card edge!)
+            u_a = np.clip((xx - 625.0) / 165.0, 0.0, 1.0)
+            sm_a = u_a * u_a * (3.0 - 2.0 * u_a)
+            base_obs = np.array([5.0 / 255.0, 7.0 / 255.0, 13.0 / 255.0], dtype=np.float32)
+            arr_a = base_obs * (1.0 - sm_a[:, :, None]) + arr_a * sm_a[:, :, None]
         img = Image.fromarray(np.clip(arr_a * 255.0, 0, 254).astype(np.uint8), mode="RGB").convert("RGBA")
         draw = ImageDraw.Draw(img)
 
@@ -650,54 +693,97 @@ def _render_v6_split_ab_thumb(
 
         draw.rounded_rectangle([tx0 + 3, ty0 + 3, tx1 - 3, ty0 + 56], radius=14, fill=(14, 18, 26, 252))
         draw.line([(tx0 + 3, ty0 + 56), (tx1 - 3, ty0 + 56)], fill=(*crimson, 195), width=2)
-        f_py = _fit_thumb_font(draw, fonts_dir, mono, ".PY", 26, 72)
-        py_bx0, py_by0, py_bx1, py_by1 = tx1 - 82, ty0 + 10, tx1 - 14, ty0 + 46
+        py_lbl_a = "PYTHON" if not is_cool_primary else ".PY"
+        py_w_a = 128 if not is_cool_primary else 68
+        f_py = _fit_thumb_font(draw, fonts_dir, mono, py_lbl_a, 24, py_w_a - 14)
+        py_bx0, py_by0, py_bx1, py_by1 = tx1 - py_w_a - 14, ty0 + 10, tx1 - 14, ty0 + 46
         draw.rounded_rectangle([py_bx0, py_by0, py_bx1, py_by1], radius=8, fill=(*crimson, 255))
-        draw.text((py_bx0 + 10, py_by0 + 3), ".PY", font=f_py, fill=(8, 12, 16, 255))
+        draw.text((py_bx0 + 12, py_by0 + 5), py_lbl_a, font=f_py, fill=(8, 12, 16, 255))
 
         run_lbl = f"▶ RUN {slug_py}"
         f_ta = _fit_thumb_font(draw, fonts_dir, mono, run_lbl, 30, (py_bx0 - tx0) - 32)
         draw.text((tx0 + 18, ty0 + 12), run_lbl, font=f_ta, fill=(*(crimson if is_cool_primary else gold), 255))
 
         longest_a_ln = max(("".join(t[0] for t in ln) for ln in lines_a), key=len)
-        # Symmetrical >=24px left/right inner padding + SINGLE bold vivid FFT bar visual (ZERO overlapping oscilloscope or 3rd floor wave!)
-        f_ca = _fit_thumb_font(draw, fonts_dir, mono, longest_a_ln, 64, (tx1 - tx0) - 52)
+        # Symmetrical >=30px left/right inner padding inside terminal card!
+        f_ca = _fit_thumb_font(draw, fonts_dir, mono, longest_a_ln, 62, (tx1 - tx0) - 62)
         col_map_a = {"w": white, "fn": cyan_fn, "num": (*(crimson if is_cool_primary else gold), 255)}
         for idx_a, tok_ln in enumerate(lines_a):
-            _draw_token_line(draw, tx0 + 26, ty0 + 68 + idx_a * 62, tok_ln, f_ca, col_map_a)
+            _draw_token_line(draw, tx0 + 28, ty0 + 68 + idx_a * 54, tok_ln, f_ca, col_map_a)
 
-        img = _draw_spectrum_bars(
-            img, crimson=crimson, gold=gold,
-            x_range=(tx0 + 26, tx1 - 26), y_bottom=ty1 - 16, max_h=232, n_bars=18, variant_idx=0, segmented=False,
-        )
+        if is_cool_primary:
+            img = _draw_spectrum_bars(
+                img, crimson=crimson, gold=gold,
+                x_range=(tx0 + 24, tx1 - 24), y_bottom=ty1 - 14, max_h=274, n_bars=18, variant_idx=0, segmented=False,
+            )
+        else:
+            # Studio-grade glowing DSP oscilloscope + enlarged mobile-readable sub-caption!
+            draw.rounded_rectangle([tx0 + 22, ty0 + 186, tx1 - 22, ty1 - 18], radius=12, fill=(10, 14, 24, 236), outline=(*gold, 150), width=2)
+            f_sub_a = _load_font(fonts_dir, mono, 26)
+            draw.text((tx0 + 36, ty0 + 195), "49 Hz WAR KICK · DOMBRA", font=f_sub_a, fill=(*gold, 245))
+            img = _draw_card_oscilloscope(
+                img, (tx0 + 30, tx1 - 30), ty0 + 322, amp=82,
+                outer_col=crimson, core_col=gold, phase_shift=0.0,
+                clip_box=(tx0 + 24, ty0 + 188, tx1 - 24, ty1 - 20),
+            )
     else:
         # VARIANT B (VIVID HIGH-CONTRAST MAGENTA/GOLD OVERDRIVE — right-half lum ~70 matching thumb_A's 76, 0.0% highlight blowout!):
         bw0, bh0 = base_bg.size
-        bg_c = base_bg.crop((int(bw0 * 0.04), int(bh0 * 0.14), bw0, int(bh0 * 0.96))).resize((w, h), Image.Resampling.LANCZOS)
-        bg_c = ImageEnhance.Color(bg_c).enhance(1.42)
-        bg_c = ImageEnhance.Contrast(bg_c).enhance(1.18)
-        bg_c = ImageEnhance.Brightness(bg_c).enhance(1.38)
-        bg_c = _aces_highlight_cap(bg_c, exposure=1.45, max_rgb=242.0)
-        arr_b = np.asarray(bg_c, dtype=np.float32) / 255.0
-        # Midtone gamma lift (0.60) + smooth tanh highlight shoulder -> vivid dark-mode pop (mean_lum ~68) with ZERO clipped white blob!
-        lum_b = 0.25 * arr_b[:, :, 0] + 0.62 * arr_b[:, :, 1] + 0.13 * arr_b[:, :, 2]
-        hi_b = np.power(np.clip((lum_b - 0.012) / 0.72, 0.0, 1.0), 0.60)
-        # Soft shoulder compression keeps highlights rich hot-pink/gold without ever clipping to flat white (>240)!
-        hi_s = np.tanh(hi_b * 1.45) / np.tanh(1.45)
-        core_hot = np.power(hi_s, 2.4)
-        r_ch = np.clip(0.92 * hi_s + 0.14 * core_hot, 0.0, 0.92)
-        g_ch = np.clip(0.10 * hi_s + 0.62 * core_hot, 0.0, 0.78)
-        b_ch = np.clip(0.56 * hi_s + 0.10 * core_hot, 0.0, 0.84)
-        arr_b = np.stack([r_ch, g_ch, b_ch], axis=-1)
+        if is_cool_primary:
+            bg_c = base_bg.crop((int(bw0 * 0.04), int(bh0 * 0.14), bw0, int(bh0 * 0.96))).resize((w, h), Image.Resampling.LANCZOS)
+            bg_c = ImageEnhance.Color(bg_c).enhance(1.42)
+            bg_c = ImageEnhance.Contrast(bg_c).enhance(1.18)
+            bg_c = ImageEnhance.Brightness(bg_c).enhance(1.38)
+            bg_c = _aces_highlight_cap(bg_c, exposure=1.45, max_rgb=242.0)
+            arr_b = np.asarray(bg_c, dtype=np.float32) / 255.0
+            lum_b = 0.25 * arr_b[:, :, 0] + 0.62 * arr_b[:, :, 1] + 0.13 * arr_b[:, :, 2]
+            hi_b = np.power(np.clip((lum_b - 0.012) / 0.72, 0.0, 1.0), 0.60)
+            hi_s = np.tanh(hi_b * 1.45) / np.tanh(1.45)
+            core_hot = np.power(hi_s, 2.4)
+            r_ch = np.clip(0.92 * hi_s + 0.14 * core_hot, 0.0, 0.92)
+            g_ch = np.clip(0.10 * hi_s + 0.62 * core_hot, 0.0, 0.78)
+            b_ch = np.clip(0.56 * hi_s + 0.10 * core_hot, 0.0, 0.84)
+            arr_b = np.stack([r_ch, g_ch, b_ch], axis=-1)
+            b_accent = (255, 42, 133)
+            b_volt = (255, 212, 0)
+            b_fn_col = (255, 206, 228, 255)
+            b_hdr_fill = (24, 9, 18, 252)
+        else:
+            # Strict 1.167 aspect-preserving crop (1056x905 -> 840x720) -> PERFECT circular cyan Shanyrak (w/h = 1.00!)
+            ch_b = int(bh0 * 0.84)
+            cw_b = int(round(ch_b * (840.0 / float(h))))
+            cx0_b = max(0, (bw0 - cw_b) // 2)
+            crop_b = base_bg.crop((cx0_b, int(bh0 * 0.03), cx0_b + cw_b, int(bh0 * 0.03) + ch_b)).resize((840, h), Image.Resampling.LANCZOS)
+            bg_c = Image.new("RGB", (w, h), (4, 10, 18))
+            bg_c.paste(crop_b, (w - 840, 0))
+            bg_c = ImageEnhance.Color(bg_c).enhance(1.34)
+            bg_c = ImageEnhance.Contrast(bg_c).enhance(1.28)
+            bg_c = ImageEnhance.Brightness(bg_c).enhance(1.00)
+            bg_c = _aces_highlight_cap(bg_c, exposure=0.94, max_rgb=226.0)
+            arr_b = np.asarray(bg_c, dtype=np.float32) / 255.0
+            arr_b = np.power(np.clip((arr_b - 0.015) / 0.985, 0.0, 1.0), 1.08)
+            r_ch = np.clip(arr_b[:, :, 0] * 0.98 + np.maximum(0.0, arr_b[:, :, 0] - 0.38) * 0.32, 0.0, 0.90)
+            g_ch = np.clip(arr_b[:, :, 1] * 0.90 + arr_b[:, :, 2] * 0.12, 0.0, 0.88)
+            b_ch = np.clip(arr_b[:, :, 2] * 1.12 + 0.020, 0.0, 0.90)
+            arr_b = np.stack([r_ch, g_ch, b_ch], axis=-1)
+            b_accent = gold       # Electric Turkic Turquoise (#00E5D4)
+            b_volt = crimson      # Molten Steppe Gold (#FFB300)
+            b_fn_col = (146, 248, 255, 255)
+            b_hdr_fill = (6, 20, 28, 252)
 
         yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-        left_scrim_b = 0.08 + 0.92 * np.power(np.clip((xx - 450.0) / 280.0, 0.0, 1.0), 1.05)
-        right_vig_b = 1.0 - 0.14 * np.power(np.clip((xx - 1100.0) / 180.0, 0.0, 1.0), 1.25)
-        arr_b = np.clip(arr_b * (left_scrim_b * right_vig_b)[:, :, None], 0.0, 1.0)
-        img = Image.fromarray(np.clip(arr_b * 255.0, 0, 236).astype(np.uint8), mode="RGB").convert("RGBA")
-
-        b_accent = (255, 42, 133)
-        b_volt = (255, 212, 0)
+        if is_cool_primary:
+            left_scrim_b = 0.08 + 0.92 * np.power(np.clip((xx - 520.0) / 220.0, 0.0, 1.0), 1.08)
+            right_vig_b = 1.0 - 0.14 * np.power(np.clip((xx - 1100.0) / 180.0, 0.0, 1.0), 1.25)
+            arr_b = np.clip(arr_b * (left_scrim_b * right_vig_b)[:, :, None], 0.0, 1.0)
+        else:
+            # Solid navy backdrop across x<=625px feathering smoothly to x=780px (ZERO pillar bleed behind card bezel!)
+            u_b = np.clip((xx - 625.0) / 165.0, 0.0, 1.0)
+            sm_b = u_b * u_b * (3.0 - 2.0 * u_b)
+            right_vig_b = 1.0 - 0.12 * np.power(np.clip((xx - 1120.0) / 160.0, 0.0, 1.0), 1.25)
+            base_nav = np.array([4.0 / 255.0, 10.0 / 255.0, 18.0 / 255.0], dtype=np.float32)
+            arr_b = (base_nav * (1.0 - sm_b[:, :, None]) + arr_b * sm_b[:, :, None]) * right_vig_b[:, :, None]
+        img = Image.fromarray(np.clip(arr_b * 255.0, 0, 232).astype(np.uint8), mode="RGB").convert("RGBA")
 
         draw = ImageDraw.Draw(img)
         longer_b = hl_b1 if len(hl_b1) >= len(hl_b2) else hl_b2
@@ -706,31 +792,43 @@ def _render_v6_split_ab_thumb(
         _draw_crisp_text(draw, (34, 118), hl_b2, f_hb, (*b_volt, 255))
 
         tx0, ty0, tx1, ty1 = 34, 248, 642, 684
-        img = _draw_card_with_glow(img, (tx0, ty0, tx1, ty1), border_col=b_accent, fill_rgba=(10, 6, 12, 248))
+        img = _draw_card_with_glow(img, (tx0, ty0, tx1, ty1), border_col=b_accent, fill_rgba=(6, 10, 14, 248))
         draw = ImageDraw.Draw(img)
-        draw.rounded_rectangle([tx0 + 3, ty0 + 3, tx1 - 3, ty0 + 56], radius=14, fill=(24, 9, 18, 252))
+        draw.rounded_rectangle([tx0 + 3, ty0 + 3, tx1 - 3, ty0 + 56], radius=14, fill=b_hdr_fill)
         draw.line([(tx0 + 3, ty0 + 56), (tx1 - 3, ty0 + 56)], fill=(*b_accent, 225), width=2)
 
-        f_py_b = _fit_thumb_font(draw, fonts_dir, mono, ".PY", 26, 72)
-        py_bx0, py_by0, py_bx1, py_by1 = tx1 - 82, ty0 + 10, tx1 - 14, ty0 + 46
+        py_lbl_b = "PYTHON" if not is_cool_primary else ".PY"
+        py_w_b = 128 if not is_cool_primary else 68
+        f_py_b = _fit_thumb_font(draw, fonts_dir, mono, py_lbl_b, 24, py_w_b - 14)
+        py_bx0, py_by0, py_bx1, py_by1 = tx1 - py_w_b - 14, ty0 + 10, tx1 - 14, ty0 + 46
         draw.rounded_rectangle([py_bx0, py_by0, py_bx1, py_by1], radius=8, fill=(*b_volt, 255))
-        draw.text((py_bx0 + 10, py_by0 + 3), ".PY", font=f_py_b, fill=(8, 12, 16, 255))
+        draw.text((py_bx0 + 12, py_by0 + 5), py_lbl_b, font=f_py_b, fill=(8, 12, 16, 255))
 
         hdr_b = f"▶ RUN {slug_py}"
         f_tb = _fit_thumb_font(draw, fonts_dir, mono, hdr_b, 30, (py_bx0 - tx0) - 32)
         draw.text((tx0 + 18, ty0 + 12), hdr_b, font=f_tb, fill=(*b_volt, 255))
 
         longest_b_ln = max(("".join(t[0] for t in ln) for ln in lines_b), key=len)
-        # Symmetrical >=24px inner padding + vivid Hot Magenta (#FF2A85) & Electric Gold (#FFD400) FFT bars (ZERO wave clutter!)
-        f_cb = _fit_thumb_font(draw, fonts_dir, mono, longest_b_ln, 64, (tx1 - tx0) - 52)
-        col_map_b = {"w": white, "fn": (255, 206, 228, 255), "num": (*b_volt, 255)}
+        f_cb = _fit_thumb_font(draw, fonts_dir, mono, longest_b_ln, 60, (tx1 - tx0) - 66)
+        col_map_b = {"w": white, "fn": b_fn_col, "num": (*b_volt, 255)}
         for idx_b, tok_ln in enumerate(lines_b):
-            _draw_token_line(draw, tx0 + 26, ty0 + 68 + idx_b * 62, tok_ln, f_cb, col_map_b)
+            _draw_token_line(draw, tx0 + 28, ty0 + 68 + idx_b * 54, tok_ln, f_cb, col_map_b)
 
-        img = _draw_spectrum_bars(
-            img, crimson=b_accent, gold=b_volt,
-            x_range=(tx0 + 26, tx1 - 26), y_bottom=ty1 - 16, max_h=232, n_bars=18, variant_idx=1, segmented=False,
-        )
+        if is_cool_primary:
+            img = _draw_spectrum_bars(
+                img, crimson=b_accent, gold=b_volt,
+                x_range=(tx0 + 24, tx1 - 24), y_bottom=ty1 - 14, max_h=274, n_bars=18, variant_idx=1, segmented=False,
+            )
+        else:
+            # Studio-grade glowing Khöömei throat-singing formant oscilloscope + enlarged mobile label!
+            draw.rounded_rectangle([tx0 + 22, ty0 + 186, tx1 - 22, ty1 - 18], radius=12, fill=(8, 16, 26, 236), outline=(*b_accent, 165), width=2)
+            f_sub_b = _load_font(fonts_dir, mono, 26)
+            draw.text((tx0 + 36, ty0 + 195), "KHÖÖMEI F1 · F2 · F3", font=f_sub_b, fill=(*b_accent, 245))
+            img = _draw_card_oscilloscope(
+                img, (tx0 + 30, tx1 - 30), ty0 + 322, amp=82,
+                outer_col=b_accent, core_col=b_volt, phase_shift=0.35,
+                clip_box=(tx0 + 24, ty0 + 188, tx1 - 24, ty1 - 20),
+            )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.convert("RGB").save(str(out_path), optimize=True)

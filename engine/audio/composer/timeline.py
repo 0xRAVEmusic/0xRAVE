@@ -115,7 +115,11 @@ def build_timeline(
     return sec_ctxs, sections_meta, exact_loop_samples, cur_bar
 
 
-def format_chapters_from_timeline(sections_meta: List[Dict[str, Any]], bpm: float) -> str:
+def format_chapters_from_timeline(
+    sections_meta: List[Dict[str, Any]],
+    bpm: float,
+    kick_switch_label: str = "Zaag-Kick Climax",
+) -> str:
     """Auto-generate 100% timeline-truthful YouTube chapters (ZERO manual timestamp drift!)."""
     bar_dur = (60.0 / float(bpm)) * 4.0
     lines: List[str] = []
@@ -130,9 +134,9 @@ def format_chapters_from_timeline(sections_meta: List[Dict[str, Any]], bpm: floa
         ksw = s.get("kick_switch_after")
         if fk is not None:
             fk_t = int(np.round(float(s["start_sec"]) + int(fk) * bar_dur))
-            fk_lbl = "Fakeout Cut → Zaag-Kick Climax" if ksw is not None else "Fakeout Cut → Final Drop"
+            fk_lbl = f"Fakeout Cut → {kick_switch_label}" if ksw is not None else "Fakeout Cut → Final Drop"
             lines.append(f"{fk_t // 60:02d}:{fk_t % 60:02d} {fk_lbl}")
         elif ksw is not None:
             sw_t = int(np.round(float(s["start_sec"]) + int(ksw) * bar_dur))
-            lines.append(f"{sw_t // 60:02d}:{sw_t % 60:02d} Kick-Switch Overload")
+            lines.append(f"{sw_t // 60:02d}:{sw_t % 60:02d} {kick_switch_label}")
     return "\n".join(lines) + "\n"

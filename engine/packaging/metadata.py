@@ -98,12 +98,22 @@ SUBGENRE_META = {
         "reels_tags": ["#creativecoding", "#melodictechno", "#electronicmusic", "#pythoncode", "#sounddesign"],
         "extra_yt_tags": ["melodic techno", "hypnotic techno", "deep techno"],
     },
+    "steppe_ethno_rave": {
+        "label": "Turkic Steppe Techno",
+        "full_label": "Epic Turkic Steppe Tribal Techno",
+        "club_vibe": "epic steppe canyon festival & tribal techno club",
+        "tiktok_vibe": "midnight steppe canyon rave",
+        "tags": ["#python", "#turkicmusic", "#tribaltechno", "#creativecoding", "#dombra"],
+        "reels_tags": ["#creativecoding", "#dombra", "#tribaltechno", "#pythoncode", "#sounddesign"],
+        "extra_yt_tags": ["dombra", "turkic techno", "ethno techno", "tribal techno", "throat singing", "turan", "python dsp", "no ai music"],
+    },
 }
 
 BIOME_PROSE = {
     "acid_laser_core": "custom 60 FPS audio-reactive GLSL laser & polar FFT shader",
     "raymarch_warehouse": "custom 60 FPS 3D raymarched brutalist concrete warehouse GLSL shader",
-    "cyber_grid_terrain": "custom 60 FPS perspective grid canyon GLSL shader",
+    "cyber_grid_terrain": "custom 60 FPS 3D raymarched steppe canyon & Shanyrak solar totem GLSL shader",
+    "turan_steppe_canyon": "custom 60 FPS 3D raymarched steppe canyon, faceted basalt Balbal obelisks & depth-occluded rotating Shanyrak GLSL shader",
     "lissajous_crt": "custom 60 FPS vector phosphor Lissajous CRT GLSL shader",
     "brutalist_matrix": "custom 60 FPS 3D brutalist monolith GLSL shader",
     "voronoi_plasma": "custom 60 FPS volumetric Voronoi plasma GLSL shader",
@@ -241,42 +251,48 @@ def generate_metadata_packet(
         tok_hz_r = int(round(float(kick_spec.get("tok_hz", 820.0))))
         b_drv_r = round(float(bass_spec.get("drive", 2.4)), 2)
         k_norm_r = round(__import__("math").tanh(max(0.25, k_drv_r)), 3)
-        # 100% unified DSP constants matching synth_snippet.py::raw_tok_kick() (`0.85*tail + 0.55*tok` incl. 2nd harmonic!)
-        inline_code = (
-            "import numpy as np\n"
-            "from scipy.io import wavfile\n"
-            "from scipy.signal import butter, sosfilt\n"
-            f"SR, BPM = 48000, {bpm}\n"
-            "beat_n = int(SR * 60 / BPM)\n"
-            "tb = np.arange(beat_n) / SR\n"
-            f"f_k = {root_f1} + 145 * np.exp(-tb / 0.016) + 42 * np.exp(-tb / 0.045)\n"
-            "ph_k = np.cumsum(2 * np.pi * f_k / SR)\n"
-            f"tail = np.tanh((np.sin(ph_k)*0.86 + np.sin(ph_k*2)*0.22) * np.exp(-tb/0.145) * {k_drv_r})\n"
-            "tok = np.tanh(np.sin(np.cumsum(2*np.pi*(240+600*np.exp(-tb/0.0075))/SR)) * np.exp(-tb/0.013) * 2.2)\n"
-            "tok[int(0.036 * SR):] = 0.0\n"
-            "k = (0.85 * tail + 0.55 * tok); k /= (np.max(np.abs(k)) + 1e-9)\n"
-            "u = np.linspace(0, 1, beat_n)\n"
-            "rev_env = (np.minimum(u / 0.62, 1.0) ** 1.55) * (np.minimum((1.0 - u) / 0.38, 1.0) ** 0.75)\n"
-            f"rev = np.roll(np.tanh(np.sin(2*np.pi*{root_f1}*tb) * rev_env * {b_drv_r}) * 0.42, beat_n // 2)\n"
-            f"motif = np.repeat([2.0, 2.0, 2.2449, 2.0, 1.5874, 1.4983, 1.3348, 1.4983], beat_n) * {root_f3}\n"
-            "ph = np.cumsum(motif / SR)\n"
-            "saw = sum(2*((ph * r) % 1) - 1 for r in (0.992, 1.0, 1.008)) / 3\n"
-            "sos = butter(4, 2400 / (SR * 0.5), btype='low', output='sos')\n"
-            "lead = sosfilt(sos, saw) * np.tile(np.exp(-tb / 0.22), 8) * 0.26\n"
-            "mix = np.tile(k * 0.68 + rev, 8) + lead\n"
-            "mix /= (np.max(np.abs(mix)) + 1e-9)\n"
-            f"wavfile.write('{slug}_2bar.wav', SR, (mix * 30000).astype(np.int16))"
-        )
-        short_runnable_excerpt = (
-            "import numpy as np; from scipy.io import wavfile\n"
-            f"SR, n = 48000, int(48000 * 60 / {bpm}); t = np.arange(n) / SR; u = np.linspace(0, 1, n)\n"
-            f"ph = np.cumsum(2*np.pi*({root_f1}+145*np.exp(-t/0.016)+42*np.exp(-t/0.045))/SR)\n"
-            f"tail = np.tanh((np.sin(ph)*0.86+np.sin(ph*2)*0.22)*np.exp(-t/0.145)*{k_drv_r})\n"
-            "tok = np.tanh(np.sin(np.cumsum(2*np.pi*(240+600*np.exp(-t/0.0075))/SR))*np.exp(-t/0.013)*2.2); tok[int(0.036*SR):]=0\n"
-            "k = (0.85*tail+0.55*tok); k /= (np.max(np.abs(k))+1e-9)\n"
-            f"re = (np.minimum(u/0.62,1)**1.55)*(np.minimum((1-u)/0.38,1)**0.75); rev = np.roll(np.tanh(np.sin(2*np.pi*{root_f1}*t)*re*{b_drv_r})*0.42, n//2)\n"
-            f"wavfile.write('{slug}_4beat.wav', SR, (np.tile(np.clip(k*0.68+rev,-1,1),4)*30000).astype(np.int16))"
-        )
+        # 100% unified DSP constants (supports track-specific YAML overrides so every genre shows its real DSP code!)
+        if cfg.get("inline_code_override"):
+            inline_code = str(cfg["inline_code_override"]).strip().replace("{slug}", slug).replace("{bpm}", str(bpm)).replace("{root_f1}", str(root_f1))
+        else:
+            inline_code = (
+                "import numpy as np\n"
+                "from scipy.io import wavfile\n"
+                "from scipy.signal import butter, sosfilt\n"
+                f"SR, BPM = 48000, {bpm}\n"
+                "beat_n = int(SR * 60 / BPM)\n"
+                "tb = np.arange(beat_n) / SR\n"
+                f"f_k = {root_f1} + 145 * np.exp(-tb / 0.016) + 42 * np.exp(-tb / 0.045)\n"
+                "ph_k = np.cumsum(2 * np.pi * f_k / SR)\n"
+                f"tail = np.tanh((np.sin(ph_k)*0.86 + np.sin(ph_k*2)*0.22) * np.exp(-tb/0.145) * {k_drv_r})\n"
+                "tok = np.tanh(np.sin(np.cumsum(2*np.pi*(240+600*np.exp(-tb/0.0075))/SR)) * np.exp(-tb/0.013) * 2.2)\n"
+                "tok[int(0.036 * SR):] = 0.0\n"
+                "k = (0.85 * tail + 0.55 * tok); k /= (np.max(np.abs(k)) + 1e-9)\n"
+                "u = np.linspace(0, 1, beat_n)\n"
+                "rev_env = (np.minimum(u / 0.62, 1.0) ** 1.55) * (np.minimum((1.0 - u) / 0.38, 1.0) ** 0.75)\n"
+                f"rev = np.roll(np.tanh(np.sin(2*np.pi*{root_f1}*tb) * rev_env * {b_drv_r}) * 0.42, beat_n // 2)\n"
+                f"motif = np.repeat([2.0, 2.0, 2.2449, 2.0, 1.5874, 1.4983, 1.3348, 1.4983], beat_n) * {root_f3}\n"
+                "ph = np.cumsum(motif / SR)\n"
+                "saw = sum(2*((ph * r) % 1) - 1 for r in (0.992, 1.0, 1.008)) / 3\n"
+                "sos = butter(4, 2400 / (SR * 0.5), btype='low', output='sos')\n"
+                "lead = sosfilt(sos, saw) * np.tile(np.exp(-tb / 0.22), 8) * 0.26\n"
+                "mix = np.tile(k * 0.68 + rev, 8) + lead\n"
+                "mix /= (np.max(np.abs(mix)) + 1e-9)\n"
+                f"wavfile.write('{slug}_2bar.wav', SR, (mix * 30000).astype(np.int16))"
+            )
+        if cfg.get("short_excerpt_override"):
+            short_runnable_excerpt = str(cfg["short_excerpt_override"]).strip().replace("{slug}", slug).replace("{bpm}", str(bpm)).replace("{root_f1}", str(root_f1))
+        else:
+            short_runnable_excerpt = (
+                "import numpy as np; from scipy.io import wavfile\n"
+                f"SR, n = 48000, int(48000 * 60 / {bpm}); t = np.arange(n) / SR; u = np.linspace(0, 1, n)\n"
+                f"ph = np.cumsum(2*np.pi*({root_f1}+145*np.exp(-t/0.016)+42*np.exp(-t/0.045))/SR)\n"
+                f"tail = np.tanh((np.sin(ph)*0.86+np.sin(ph*2)*0.22)*np.exp(-t/0.145)*{k_drv_r})\n"
+                "tok = np.tanh(np.sin(np.cumsum(2*np.pi*(240+600*np.exp(-t/0.0075))/SR))*np.exp(-t/0.013)*2.2); tok[int(0.036*SR):]=0\n"
+                "k = (0.85*tail+0.55*tok); k /= (np.max(np.abs(k))+1e-9)\n"
+                f"re = (np.minimum(u/0.62,1)**1.55)*(np.minimum((1-u)/0.38,1)**0.75); rev = np.roll(np.tanh(np.sin(2*np.pi*{root_f1}*t)*re*{b_drv_r})*0.42, n//2)\n"
+                f"wavfile.write('{slug}_4beat.wav', SR, (np.tile(np.clip(k*0.68+rev,-1,1),4)*30000).astype(np.int16))"
+            )
         snippet_code = export_rack_standalone_script(cfg)
     else:
         # 2-bar musical loop excerpt synced directly to the track's REAL syncopated acid pattern (with rests = -1!) -> REAL WAV!
@@ -357,11 +373,12 @@ def generate_metadata_packet(
     except Exception:
         tid_num = 1
     next_tid = f"0x{tid_num + 1:03d}"
-    series_line = (
-        ""
-        if tid_num <= 1
-        else "Previous Release [0x001 — NEON PROTOCOL]: https://www.youtube.com/watch?v=exlskznMCQU\n"
-    )
+    if tid_num <= 1:
+        series_line = ""
+    elif tid_num == 2:
+        series_line = "Previous Release [0x001 — NEON PROTOCOL]: https://www.youtube.com/watch?v=exlskznMCQU\n"
+    else:
+        series_line = "Previous Release [0x002 — BRUTE FORCE]: https://www.youtube.com/watch?v=nK0H6Jxu3Ww\n"
 
     eng_note_raw = cfg.get("engineering_note")
     if eng_note_raw:
@@ -388,13 +405,26 @@ def generate_metadata_packet(
 
     # Vary technical architecture section format by engine/subgenre so release descriptions never calcify into fixed boilerplate!
     if is_rack:
-        built_block = (
-            f"SIGNAL FLOW & SYNTHESIS ({track_id})\n"
-            f"Every kick transient, offbeat reverse bass, swung hi-hat, felt piano chord, and 9-voice PolyBLEP supersaw is synthesized "
-            f"from raw math in {key_str} ({root_f1} Hz fundamental) with 3 ms lookahead sidechain ducking and phase-locked mono sub-bass below 120 Hz. "
-            f"The linked GitHub script runs a self-contained pure NumPy/SciPy 4-bar core (while the full {total_bars_long}-bar master uses Numba-accelerated synthesis "
-            f"and 4x-oversampled 192 kHz true-peak limiting at {lufs_meas:.2f} LUFS / {tp_meas:.2f} dBTP on 48 kHz / 24-bit WAV) driving a {biome_prose}.\n\n"
-        )
+        if cfg.get("signal_flow_override"):
+            sf_body = (
+                str(cfg["signal_flow_override"])
+                .strip()
+                .replace("{key_str}", key_str)
+                .replace("{root_f1}", str(root_f1))
+                .replace("{total_bars_long}", str(total_bars_long))
+                .replace("{lufs_meas}", f"{lufs_meas:.2f}")
+                .replace("{tp_meas}", f"{tp_meas:.2f}")
+                .replace("{biome_prose}", biome_prose)
+            )
+            built_block = f"SIGNAL FLOW & SYNTHESIS ({track_id})\n{sf_body}\n\n"
+        else:
+            built_block = (
+                f"SIGNAL FLOW & SYNTHESIS ({track_id})\n"
+                f"Every kick transient, offbeat reverse bass, swung hi-hat, felt piano chord, and 9-voice PolyBLEP supersaw is synthesized "
+                f"from raw math in {key_str} ({root_f1} Hz fundamental) with 3 ms lookahead sidechain ducking and phase-locked mono sub-bass below 120 Hz. "
+                f"The linked GitHub script runs a self-contained pure NumPy/SciPy 4-bar core (while the full {total_bars_long}-bar master uses Numba-accelerated synthesis "
+                f"and 4x-oversampled 192 kHz true-peak limiting at {lufs_meas:.2f} LUFS / {tp_meas:.2f} dBTP on 48 kHz / 24-bit WAV) driving a {biome_prose}.\n\n"
+            )
     elif subgenre == "industrial_hard":
         built_block = (
             f"DSP SIGNAL CHAIN ({track_id})\n"
@@ -418,8 +448,8 @@ def generate_metadata_packet(
     # Keep Previous Release link below SIGNAL FLOW & above the 25-line code block (never steals line 3, yet stays easily clickable!)
     yt_description = (
         f'{track_id} — {title} · {bpm} BPM {sub_full} ({key_str}) coded in pure Python.\n'
-        f"{series_line}"
         f"GitHub Python Script (4-bar DSP core): {public_script_url}\n"
+        f"{series_line}"
         f"(Full {total_bars_long}-bar arrangement rendered by the 0xRAVE Python DSP + GLSL engine.)\n\n"
         f"ENGINEERING NOTE ({track_id} — {title})\n"
         f"{eng_note_txt}\n\n"
@@ -439,10 +469,11 @@ def generate_metadata_packet(
 
     n_short_lines = len([ln for ln in short_runnable_excerpt.splitlines() if ln.strip()])
     n_short_stages = 5 if bool(cfg.get("short_climax_title")) else 4
+    short_ex_lbl = str(cfg.get("short_excerpt_label") or f"{root_f1} Hz Kick + Reverse Bass → WAV")
     yt_shorts_description = (
         f'"{title}" [{track_id}] — {n_short_stages}-stage {bpm} BPM {sub_full} breakdown coded from scratch in Python.\n'
         f"Full Track (16:9 1080p60) & 4-Bar Python DSP Core on GitHub: Tap the Related Video linked on this Short.\n\n"
-        f"RUNNABLE {n_short_lines}-LINE PYTHON EXCERPT ({root_f1} Hz Kick + Reverse Bass → WAV):\n"
+        f"RUNNABLE {n_short_lines}-LINE PYTHON EXCERPT ({short_ex_lbl}):\n"
         f"{short_runnable_excerpt}\n\n"
         f"{' '.join(tags[:4])} #shorts\n"
     )

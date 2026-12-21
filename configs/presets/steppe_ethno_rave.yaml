@@ -1,0 +1,169 @@
+# 0xRAVE v6.0 Reusable Subgenre Preset: Epic Turkic Steppe Tribal Techno (`steppe_ethno_rave`)
+# Single-center configuration: inherit `preset: "steppe_ethno_rave"` in any track YAML
+# and override only BPM, key/scale, patterns, rack knobs, or section timeline!
+subgenre: "steppe_ethno_rave"
+bpm: 124
+key: "G"
+scale: "aeolian"
+swing: 0.27
+target_lufs: -8.9
+
+visual:
+  biome: "turan_steppe_canyon"
+  palette: ["#FFB300", "#00E5D4"]
+  hud_layout: "split_telemetry_v2"
+  thumb_strategy: "split_ab_v2"
+  telemetry_slots:
+    kick: "kick"
+    bass: "bass"
+    acid: "dombra"
+    lead: "kobyz"
+
+mastering:
+  profile: "club_balanced"
+  target_lufs: -8.9
+  ceiling_dbtp: -1.18
+  stereo_width: 1.05
+
+rack:
+  kick:
+    module: "steppe_war_kick"
+    label: "WAR KICK"
+    drive: 2.25
+    tail_ms: 185.0
+    switch_module: "steppe_gallop_kick"
+    gain: 1.06
+  bass:
+    module: "khoomei_throat_bass"
+    label: "THROAT BASS"
+    drive: 2.30
+    formant_mix: 0.62
+    root_degrees: [0, 5, 6, 4]
+    gain: 0.94
+  drums:
+    module: "steppe_war_drums"
+    label: "WAR DRUMS"
+    war_tom_amount: 0.96
+    shaker_brightness: 0.94
+    gain: 1.48
+  dombra:
+    module: "dombra_pluck"
+    label: "DOMBRA"
+    pattern: "hook_riff"
+    brightness: 0.56
+    decay: 0.9942
+    drone_mix: 0.46
+    gain: 2.08
+  kobyz:
+    module: "kobyz_sybyzgy_lead"
+    label: "KOBYZ LEAD"
+    chords_pattern: "anthem_chords"
+    melody_pattern: "anthem_melody"
+    voices: 7
+    breath: 0.22
+    vibrato_hz: 3.8
+    gain: 1.85
+  kopuz:
+    module: "steppe_break_kopuz"
+    label: "KOPUZ VAULT"
+    pattern: "anthem_chords"
+    gain: 1.20
+  fx:
+    module: "steppe_horn_riser"
+    label: "WAR HORN"
+    riser_bars: 4
+    gain: 1.44
+
+patterns:
+  hook_riff: |
+    0! - . 4! . . 3 - . . . . 2! . 0 .
+    0! - . 4! . . 5! - . . 3 . 2 - . .
+    6! - . 4! . . 3 - . . . . 4! . 6 .
+    5! - . 4! . 3 2 - 0! - . . . . . .
+  anthem_chords: [[0, 2, 4], [5, 7, 9], [6, 8, 10], [4, 6, 8]]
+  anthem_melody: |
+    7 - - - - - - - 6 - - - 4 - - -
+    5 - - - - - - - 3 - - - 2 - 0 -
+    6 - - - - - - - 7 - - - 9 - - -
+    7 - - - 5 - 4 - 2 - - - 0 - - -
+
+sections:
+  - name: "STEPPE_INTRO"
+    chapter_label: "Intro — 124 BPM War Kick & Throat Bass (Khöömei)"
+    bars: 16
+    use: ["kick", "bass", "drums"]
+    energy: 0.72
+    cutoff: [420, 1150]
+  - name: "PRE_DROP_BUILD"
+    chapter_label: "Build 1 — Swept Dombra & Accelerating Roll"
+    bars: 8
+    use: ["drums", "dombra", "kobyz", "fx"]
+    energy: 0.92
+    cutoff: [420, 3400]
+    hpf_sweep: [38, 240]
+    riser_last_bars: 4
+    vacuum_beats: 2
+  - name: "DROP_1_DOMBRA_CHARGE"
+    chapter_label: "Drop 1 — Python Dombra & Throat Bass"
+    bars: 16
+    use: ["kick", "bass", "drums", "dombra", "fx"]
+    energy: 1.00
+    cutoff: [3200, 3200]
+    cutout_bar: 8
+  - name: "BREAKDOWN_STEPPE"
+    chapter_label: "Breakdown — Starry Steppe Kopuz & Bowed Kobyz"
+    bars: 16
+    use: ["kopuz", "kobyz", "fx"]
+    energy: 0.40
+    cutoff: [1850, 1850]
+    riser_last_bars: 4
+  - name: "PRE_DROP_BUILD_2"
+    chapter_label: "Build 2 — Half-Time War Davul & Pitch Rise"
+    bars: 8
+    use: ["bass", "drums", "dombra", "kobyz", "fx"]
+    energy: 1.02
+    cutoff: [580, 3800]
+    hpf_sweep: [36, 260]
+    riser_last_bars: 4
+    vacuum_beats: 2
+  - name: "DROP_2_TURAN_CLIMAX"
+    chapter_label: "Drop 2 — Dombra Groove → Kobyz Anthem"
+    bars: 24
+    use: ["kick", "bass", "drums", "dombra", "kobyz", "fx"]
+    energy: 0.96
+    cutoff: [3800, 3800]
+    fakeout_bar: 11
+    kick_switch_after: 12
+  - name: "OUTRO_HORIZON"
+    chapter_label: "Steppe Horizon Outro"
+    bars: 16
+    use: ["kick", "bass", "drums"]
+    energy: 0.72
+    cutoff: [1200, 340]
+    fade_last_bars: 4
+
+short_sections:
+  - name: "LAYER_01_WAR_KICK"
+    bars: 1
+    use: ["kick", "bass"]
+    energy: 0.90
+    cutoff: [820, 1850]
+  - name: "LAYER_02_DOMBRA"
+    bars: 1
+    use: ["kick", "bass", "drums", "dombra"]
+    energy: 0.90
+    cutoff: [1400, 2800]
+  - name: "LAYER_03_BUILD"
+    bars: 1
+    use: ["bass", "drums", "dombra", "kobyz", "fx"]
+    energy: 0.91
+    cutoff: [520, 3400]
+    riser_last_bars: 1
+    vacuum_beats: 1
+  - name: "LAYER_04_DROP"
+    bars: 6
+    use: ["kick", "bass", "drums", "dombra", "kobyz", "fx"]
+    energy: 1.00
+    cutoff: [3800, 3800]
+    kick_switch_after: 3
+    seamless_loop: true

@@ -104,18 +104,19 @@ def mix_and_master_rack(
             continue
         n_s = s1 - s0
         if ctx.is_short:
-            # Stronger Short drop contrast: L01 (-12.8) -> L02 (-12.2) -> L04 Drop (-8.9 dBFS, +3.3 dB jump!)
+            is_steppe_s = "steppe" in str(cfg.get("subgenre", ""))
+            # Punchier Short Drop (~-8.3 dBFS matching Long Drop 2!) + fuller Build!
             if sec.is_drop:
-                g = np.linspace(1.04, 1.12, n_s)
-                rv_env[s0:s1] = 1.18
-                dl_env[s0:s1] = 1.16
+                g = np.linspace(1.26, 1.34, n_s) if is_steppe_s else np.linspace(1.04, 1.12, n_s)
+                rv_env[s0:s1] = 1.22
+                dl_env[s0:s1] = 1.18
             elif sec.is_build:
-                g = np.linspace(0.84, 1.00, n_s)
-                rv_env[s0:s1] = 1.28
-                dl_env[s0:s1] = 1.20
+                g = np.linspace(1.14, 1.32, n_s) if is_steppe_s else np.linspace(0.84, 1.00, n_s)
+                rv_env[s0:s1] = 1.32
+                dl_env[s0:s1] = 1.24
             else:
-                g = np.full(n_s, 0.62 if "01" in sec.name else 0.70, dtype=np.float64)
-                rv_env[s0:s1] = 0.85
+                g = np.full(n_s, 0.72 if "01" in sec.name else 0.76, dtype=np.float64)
+                rv_env[s0:s1] = 0.88
         else:
             if sec.is_drop2:
                 # DROP_2 hits +0.5 dB HARDER than DROP_1 (`-8.75 dBFS` vs `-9.25 dBFS`) with zero climax sub collapse!
@@ -131,24 +132,30 @@ def mix_and_master_rack(
                 rv_env[s0:s1] = 1.04
                 dl_env[s0:s1] = 1.04
             elif sec.is_break:
-                # Sweet-spot ~9.2 dB breakdown contrast (-17.5 dBFS vs -8.3 dBFS Drop 2 -> LRA ~8.5 LU!)
+                # Sweet-spot ~8.5 dB breakdown contrast with natural ~-6 dBTP peaks (truthful dynamic HUD TP readout!)
                 prog = np.linspace(0.0, 1.0, n_s)
-                g = 2.25 + 0.60 * np.power(prog, 1.35)
+                is_st_br = "steppe" in str(cfg.get("subgenre", ""))
+                g = (1.68 + 0.44 * np.power(prog, 1.35)) if is_st_br else (2.25 + 0.60 * np.power(prog, 1.35))
                 rv_env[s0:s1] = 1.50 + 0.45 * prog
                 dl_env[s0:s1] = 1.28
             elif sec.is_build:
-                # Restrained Build 2 (-2.2 dB leaner -> restores >= +5.5 dB explosive Drop 2 detonation jump!)
+                # Steppe Build 2 climbs monotonically ABOVE Breakdown (-15.5 -> -12.5 dBFS); Hardstyle Build 2 stays lean!
                 prog = np.linspace(0.0, 1.0, n_s)
                 is_b2 = ("2" in sec.name)
-                g = (0.92 + 0.30 * prog) if is_b2 else (1.18 + 0.34 * prog)
+                is_steppe_g = "steppe" in str(cfg.get("subgenre", ""))
+                if is_b2 and is_steppe_g:
+                    g = 1.48 + 0.42 * prog
+                else:
+                    g = (0.92 + 0.30 * prog) if is_b2 else (1.18 + 0.34 * prog)
                 rv_env[s0:s1] = 1.28 + 0.62 * prog
                 dl_env[s0:s1] = 1.28
             elif sec.is_outro:
                 g = np.linspace(0.88, 0.64, n_s)
                 rv_env[s0:s1] = np.linspace(1.85, 0.32, n_s)
                 dl_env[s0:s1] = np.linspace(1.80, 0.16, n_s)
-            else:  # 16-bar DJ Intro: ~1.8 dB below Drop 1 so Drop 1 slams hard while preserving >= 8.4 dB Drop crest!
-                g = np.linspace(0.72, 0.82, n_s)
+            else:  # 16-bar DJ Intro: Steppe Intro sits ~2.5 dB below Drop 1 so Drop 1 detonates with explosive lift!
+                is_steppe_g = "steppe" in str(cfg.get("subgenre", ""))
+                g = np.linspace(0.60, 0.72, n_s) if is_steppe_g else np.linspace(0.72, 0.82, n_s)
                 rv_env[s0:s1] = 0.80
         sec_gain[s0:s1] = g
 
@@ -178,7 +185,9 @@ def mix_and_master_rack(
             bus = mono_maker(bus, cutoff_hz=125.0, sr=sr)
             sc_curve = (1.0 - duck_amt) + duck_amt * sub_sc
         elif role == "drums":
-            bus = butter_filter(bus, 145.0, "high", order=3, sr=sr)
+            dr_mod = str(((cfg.get("rack") or {}).get(slot) or {}).get("module") or "")
+            dr_hp = 72.0 if "steppe" in dr_mod else 145.0
+            bus = butter_filter(bus, dr_hp, "high", order=3, sr=sr)
             # Transparent drum bus (no stacked EQ boosts/cuts — preserves natural silky 10-17 kHz air!)
             bus = butter_filter(bus, 17800.0, "low", order=2, sr=sr)
             bus = soft_clip_knee_stereo(bus, 10.0 ** (-9.5 / 20.0), knee_db=5.0)
@@ -193,9 +202,10 @@ def mix_and_master_rack(
             bus = peaking_eq(bus, 260.0, -2.6, q=1.1, sr=sr)
             bus = peaking_eq(bus, 1400.0, -1.2, q=1.6, sr=sr)
             bus = butter_filter(bus, 17500.0, "low", order=2, sr=sr)
-            # Interlocking call-and-response: duck screech by -3.5 dB whenever anthem strikes!
-            if role == "hook" and "anthem" in slot_buses:
-                ant_env = np.abs(np.mean(slot_buses["anthem"], axis=1))
+            # Interlocking call-and-response: duck hook gently whenever anthem strikes!
+            anthem_slot = next((s for s, r in slot_roles.items() if r == "anthem" and s in slot_buses), None)
+            if role == "hook" and anthem_slot:
+                ant_env = np.abs(np.mean(slot_buses[anthem_slot], axis=1))
                 ant_sm = butter_filter(ant_env, 14.0, "low", order=1, sr=sr)
                 ant_pk = float(np.max(ant_sm)) + 1e-9
                 ant_duck = np.clip(1.0 - 0.36 * (ant_sm / ant_pk), 0.64, 1.0)
@@ -204,12 +214,11 @@ def mix_and_master_rack(
             eff_duck = max(duck_amt, 0.94)
             sc_curve = (1.0 - eff_duck) + eff_duck * mid_sc
         else:  # fx
-            # Preserve Beat-1 120->40 Hz sub-drop boom (32 Hz HPF!) + tame 4.5-8 kHz riser harshness!
-            bus = butter_filter(bus, 32.0, "high", order=2, sr=sr)
-            bus = peaking_eq(bus, 5400.0, -1.4, q=1.0, sr=sr)
-            bus = peaking_eq(bus, 7800.0, -1.2, q=1.2, sr=sr)
-            bus = butter_filter(bus, 15500.0, "low", order=2, sr=sr)
-            bus = soft_clip_knee_stereo(bus, 10.0 ** (-8.0 / 20.0), knee_db=4.0)
+            # Preserve Beat-1 180->44 Hz sub-drop boom (30 Hz HPF!) + open silky 17.5 kHz bronze crash air!
+            bus = butter_filter(bus, 30.0, "high", order=2, sr=sr)
+            bus = peaking_eq(bus, 5400.0, -1.0, q=1.0, sr=sr)
+            bus = butter_filter(bus, 17800.0, "low", order=2, sr=sr)
+            bus = soft_clip_knee_stereo(bus, 10.0 ** (-7.5 / 20.0), knee_db=4.0)
             sc_curve = 0.72 + 0.28 * mid_sc
 
         # Apply section HPF sweeps to kick & bass when requested
@@ -239,23 +248,23 @@ def mix_and_master_rack(
         post_slots[slot] = post
         mix_clean += post
 
-    # 3. 8-Channel Hadamard FDN Reverb + Dotted-8th Tape Ping-Pong Delay (open 8.5 kHz air tail -> ZERO -27dB HF cliffs!)
+    # 3. 8-Channel Hadamard FDN Reverb + Dotted-8th Tape Ping-Pong Delay (open 12.2 kHz silky air tail on Steppe!)
     reverb_send = reverb_send * rv_env[:, None]
     delay_send = delay_send * dl_env[:, None]
-    reverb_lp = float(cfg.get("reverb_lp", 8400.0))
+    is_steppe_rv = "steppe" in str(cfg.get("subgenre", ""))
+    reverb_lp = float(cfg.get("reverb_lp", 12400.0 if is_steppe_rv else 8400.0))
     reverb_wet = fdn_reverb_8ch(
         reverb_send,
-        rt60_sec=3.8,
+        rt60_sec=4.0 if is_steppe_rv else 3.8,
         hf_damp=None,
         reverb_lp_hz=reverb_lp,
         predelay_ms=18.0,
         mod_depth=2.4,
         sr=sr,
-    ) * float(cfg.get("reverb_mix", 0.34))
-    reverb_wet = butter_filter(reverb_wet, [340.0, 10800.0], "band", order=2, sr=sr)
+    ) * float(cfg.get("reverb_mix", 0.36 if is_steppe_rv else 0.34))
+    reverb_wet = butter_filter(reverb_wet, [340.0, 15800.0 if is_steppe_rv else 10800.0], "band", order=2, sr=sr)
     rv_m = 0.5 * (reverb_wet[:, 0] + reverb_wet[:, 1])
-    # Sweet-spot reverb stereo width (0.68 -> expansive BREAKDOWN width ~0.46 with safe hi_corr ~ +0.48!)
-    rv_s = butter_filter(0.5 * (reverb_wet[:, 0] - reverb_wet[:, 1]), 340.0, "high", order=2, sr=sr) * 0.68
+    rv_s = butter_filter(0.5 * (reverb_wet[:, 0] - reverb_wet[:, 1]), 340.0, "high", order=2, sr=sr) * (0.76 if is_steppe_rv else 0.68)
     reverb_wet = np.column_stack([rv_m + rv_s, rv_m - rv_s])
 
     delay_wet = tape_ping_pong_delay(
@@ -271,16 +280,15 @@ def mix_and_master_rack(
     dl_s = butter_filter(0.5 * (delay_wet[:, 0] - delay_wet[:, 1]), 300.0, "high", order=2, sr=sr) * 0.62
     delay_wet = np.column_stack([dl_m + dl_s, dl_m - dl_s])
 
-    # Explicit lush 2-bar dotted-8th echo + hall reverb throw crossing BOTH Drop 1 -> Breakdown (63.16s) AND Drop 2 -> Outro (151.58s)!
+    # Explicit lush 2-bar dotted-8th echo + hall reverb throw crossing INTRO->BUILD, DROP1->BREAKDOWN & DROP2->OUTRO!
     if not ctx.is_short:
         for idx_s, sec in enumerate(sec_ctxs):
-            if (sec.is_outro or sec.is_break) and idx_s > 0:
+            if (sec.is_outro or sec.is_break or (sec.is_build and idx_s == 1)) and idx_s > 0:
                 p_out = sec.start_sample
                 throw_src = np.zeros((total_samples, 2), dtype=np.float64)
                 src_len = min(p_out, int(round(ctx.bar_dur * 1.5 * sr)))
-                for sn_k in ("anthem", "screech"):
-                    if sn_k in post_slots:
-                        throw_src[p_out - src_len:p_out] += post_slots[sn_k][p_out - src_len:p_out] * 0.85
+                for sn_k in [s for s, r in slot_roles.items() if r in ("anthem", "hook", "drums") and s in post_slots]:
+                    throw_src[p_out - src_len:p_out] += post_slots[sn_k][p_out - src_len:p_out] * (0.45 if slot_roles.get(sn_k) == "drums" else 0.85)
                 throw_dl = tape_ping_pong_delay(throw_src, delay_sec=ctx.beat_dur * 0.75, feedback=0.62, lp_hz=5600.0, hp_hz=360.0, sat_drive=1.18, sr=sr)
                 throw_rv = fdn_reverb_8ch(throw_src, rt60_sec=4.2, hf_damp=None, reverb_lp_hz=6800.0, predelay_ms=24.0, mod_depth=2.0, sr=sr)
                 spill_n = min(total_samples - p_out, int(round(ctx.bar_dur * 2.5 * sr)))
@@ -314,46 +322,78 @@ def mix_and_master_rack(
         lo, hi = lr4_split_2band(seg, fc_hz=340.0, sr=sr)
         mid_h = 0.5 * (hi[:, 0] + hi[:, 1])
         side_h = 0.5 * (hi[:, 0] - hi[:, 1])
+        is_steppe_st = "steppe" in str(cfg.get("subgenre", ""))
         if sec.is_build:
-            # Funnel width down toward drop so drop bursts open!
-            w_arr = np.linspace(0.76, 0.52, len(mid_h))
+            if is_steppe_st:
+                # Focused Build width (~0.34) pinching briefly on final 1.2s -> Drop 1 bursts wide open (>=0.50)!
+                w_arr = np.linspace(0.88, 0.96, len(mid_h))
+                pinch_n = min(len(mid_h) // 3, int(round(1.20 * sr)))
+                if pinch_n > 32:
+                    w_arr[-pinch_n:] = np.linspace(0.96, 0.42, pinch_n)
+            else:
+                w_arr = np.linspace(0.76, 0.52, len(mid_h))
         elif sec.is_drop2:
-            # Goldilocks widescreen rave Drop 2 expansion (expands clearly over Breakdown while keeping HiCorr >= 0.50!)
-            w_arr = np.full(len(mid_h), 1.14, dtype=np.float64)
+            w_arr = np.full(len(mid_h), 1.32 if is_steppe_st else 1.14, dtype=np.float64)
         elif sec.is_drop:
-            # Goldilocks widescreen Drop 1 expansion!
-            w_arr = np.full(len(mid_h), 1.08, dtype=np.float64)
+            w_arr = np.full(len(mid_h), 1.42 if is_steppe_st else 1.08, dtype=np.float64)
         elif sec.is_break:
-            # Spacious cavernous Breakdown stereo (~0.46 width) narrowing cleanly over final 0.55s before Build 2!
-            w_end = np.ones(len(mid_h), dtype=np.float64) * 1.04
+            brk_w = 1.18 if is_steppe_st else 1.04
+            w_end = np.ones(len(mid_h), dtype=np.float64) * brk_w
             tn_b = min(len(mid_h) // 4, int(round(0.55 * sr)))
             if tn_b > 32:
-                w_end[-tn_b:] = np.linspace(1.04, 0.36, tn_b)
+                w_end[-tn_b:] = np.linspace(brk_w, 0.42, tn_b)
             side_h = side_h * w_end
             w_arr = np.full(len(mid_h), 1.00, dtype=np.float64)
         else:
-            w_arr = np.full(len(mid_h), 0.55 if (ctx.is_short and "01" in sec.name.lower()) else (0.76 if "01" in sec.name.lower() else 0.92), dtype=np.float64)
+            if is_steppe_st and not ctx.is_short and (not sec.is_outro):
+                # Focused Intro width (~0.30) so Drop 1 expands dramatically (>=0.50 -> ZERO inverted stereo arc!)
+                w_arr = np.full(len(mid_h), 0.62, dtype=np.float64)
+            elif is_steppe_st and ctx.is_short and "02" in sec.name.lower():
+                w_arr = np.full(len(mid_h), 1.22, dtype=np.float64)
+            else:
+                w_arr = np.full(len(mid_h), 0.64 if (ctx.is_short and "01" in sec.name.lower()) else (0.78 if "01" in sec.name.lower() else 0.92), dtype=np.float64)
         side_h = side_h * w_arr
         seg_out = lo + np.column_stack([mid_h + side_h, mid_h - side_h])
         if sec.is_build:
+            is_steppe_eq = "steppe" in str(cfg.get("subgenre", ""))
             if "2" in sec.name:
-                seg_out = butter_filter(seg_out, 215.0, "high", order=2, sr=sr)
+                seg_out = butter_filter(seg_out, 145.0 if is_steppe_eq else 215.0, "high", order=2, sr=sr)
                 seg_out = peaking_eq(seg_out, 260.0, -2.5, q=1.0, sr=sr)
             else:
                 seg_out = peaking_eq(seg_out, 340.0, +1.5, q=0.95, sr=sr)
-            seg_out = high_shelf_eq(seg_out, 6800.0, -2.0, q=0.70, sr=sr)
+            if is_steppe_eq:
+                seg_out = peaking_eq(seg_out, 850.0, -2.2, q=1.15, sr=sr)
+                seg_out = high_shelf_eq(seg_out, 9200.0, -0.6, q=0.70, sr=sr)
+            else:
+                seg_out = high_shelf_eq(seg_out, 6800.0, -2.0, q=0.70, sr=sr)
         elif sec.is_break:
-            # Clean airy Breakdown Vault: clear mud + crisp piano presence without hiss haze!
-            seg_out = peaking_eq(seg_out, 340.0, -4.0, q=0.95, sr=sr)
-            seg_out = peaking_eq(seg_out, 3400.0, +2.6, q=0.80, sr=sr)
-            seg_out = high_shelf_eq(seg_out, 6500.0, -1.8, q=0.70, sr=sr)
+            is_steppe_eq = "steppe" in str(cfg.get("subgenre", ""))
+            seg_out = peaking_eq(seg_out, 300.0, -3.6, q=0.95, sr=sr)
+            if is_steppe_eq:
+                seg_out = peaking_eq(seg_out, 920.0, -2.0, q=1.25, sr=sr)
+                seg_out = peaking_eq(seg_out, 2800.0, -1.4, q=1.4, sr=sr)
+                seg_out = high_shelf_eq(seg_out, 9200.0, +0.8, q=0.70, sr=sr)
+            else:
+                seg_out = peaking_eq(seg_out, 3400.0, +2.6, q=0.80, sr=sr)
+                seg_out = high_shelf_eq(seg_out, 6500.0, -1.8, q=0.70, sr=sr)
         elif sec.is_drop2:
-            # Clean 255 Hz pocket + keep FULL climax sub/RMS punch in DROP_2B (ZERO 0.93 climax attenuation!)
-            seg_out = peaking_eq(seg_out, 255.0, -2.8, q=1.05, sr=sr)
-            seg_out = peaking_eq(seg_out, 1650.0, -1.2, q=1.5, sr=sr)
-            seg_out = high_shelf_eq(seg_out, 7200.0, -1.4, q=0.70, sr=sr)
+            # Clean balanced club curve on Steppe: carved 240 Hz low-mid & sub control, open silky air (-4.8..-5.4 dB)!
+            seg_out = peaking_eq(seg_out, 240.0, -3.4 if "steppe" in str(cfg.get("subgenre", "")) else -2.8, q=1.05, sr=sr)
+            if "steppe" not in str(cfg.get("subgenre", "")):
+                seg_out = peaking_eq(seg_out, 1650.0, -1.2, q=1.5, sr=sr)
+                seg_out = high_shelf_eq(seg_out, 7200.0, -1.4, q=0.70, sr=sr)
+            else:
+                seg_out = peaking_eq(seg_out, 54.0, -1.6, q=0.95, sr=sr)
+                seg_out = peaking_eq(seg_out, 820.0, -2.2, q=1.25, sr=sr)
+                seg_out = peaking_eq(seg_out, 3600.0, +1.6 if ctx.is_short else +2.4, q=0.90, sr=sr)
+                seg_out = high_shelf_eq(seg_out, 8800.0, +0.4 if ctx.is_short else +1.8, q=0.70, sr=sr)
         elif sec.is_drop:
-            seg_out = peaking_eq(seg_out, 255.0, -2.2, q=1.05, sr=sr)
+            seg_out = peaking_eq(seg_out, 240.0, -3.2 if "steppe" in str(cfg.get("subgenre", "")) else -2.2, q=1.05, sr=sr)
+            if "steppe" in str(cfg.get("subgenre", "")):
+                seg_out = peaking_eq(seg_out, 54.0, -1.5, q=0.95, sr=sr)
+                seg_out = peaking_eq(seg_out, 820.0, -1.8, q=1.25, sr=sr)
+                seg_out = peaking_eq(seg_out, 3600.0, +1.6 if ctx.is_short else +2.4, q=0.90, sr=sr)
+                seg_out = high_shelf_eq(seg_out, 8800.0, +0.4 if ctx.is_short else +1.8, q=0.70, sr=sr)
         elif (not sec.is_outro) and (not ctx.is_short) and sec.n_bars >= 12:
             # Subtle evolving low-passed warehouse atmosphere sweep across RAW_INTRO Bars 0-7 (0:00-12.6s -> organic build!)
             n_at = min(len(seg_out), int(round(8.0 * ctx.bar_dur * sr)))
@@ -407,32 +447,44 @@ def mix_and_master_rack(
                 hp_ghost = butter_filter(mix_clean[v0:v1], [750.0, 7200.0], "band", order=2, sr=sr) * 0.11
                 t_v = np.linspace(0.0, 1.0, vn)
                 air_swell = butter_filter(ctx.rng.standard_normal((vn, 2)), [1600.0, 8200.0], "band", order=2, sr=sr) * (0.028 * np.power(t_v, 1.8))[:, None]
-                # Signature underground pre-drop impact: reverse distorted kick dive + metallic warehouse anvil strike!
+                # Smooth organic pre-drop suction on Steppe tracks vs metallic warehouse anvil strike on Hardstyle!
                 ping = np.zeros((vn, 2), dtype=np.float64)
-                rev_n = min(vn, int(round(ctx.beat_dur * 0.65 * sr)))
-                dry_gap_n = min(vn // 4, int(round(0.095 * sr)))
-                if rev_n > 64 and vn > dry_gap_n + rev_n:
-                    tr = np.arange(rev_n, dtype=np.float64) / sr
-                    f_rk = ctx.root_f1 + 110.0 * np.exp(-tr / 0.032)
-                    rk = np.tanh(np.sin(np.cumsum(2.0 * np.pi * f_rk / sr)) * 2.2) * np.exp(-tr / 0.12)
-                    rk = butter_filter(rk[::-1], 75.0, "high", order=2, sr=sr) * np.power(np.linspace(0.0, 1.0, rev_n), 1.6) * 0.30
-                    p_end_rk = vn - dry_gap_n
-                    ping[p_end_rk - rev_n:p_end_rk, 0] += rk
-                    ping[p_end_rk - rev_n:p_end_rk, 1] += rk
-                p_idx = int(vn * 0.34)
-                p_len = min(vn - p_idx, int(0.14 * sr))
-                if p_len > 32:
-                    tp = np.arange(p_len, dtype=np.float64) / sr
-                    p_sig = (
-                        np.sin(2.0 * np.pi * 620.0 * tp) * 0.45
-                        + np.sin(2.0 * np.pi * 1490.0 * tp) * 0.32
-                        + np.sin(2.0 * np.pi * 2380.0 * tp) * 0.22
-                        + np.sin(2.0 * np.pi * 3710.0 * tp) * 0.14
-                    ) * (1.0 - np.exp(-tp / 0.0015)) * np.exp(-tp / 0.042) * 0.32
-                    ping[p_idx:p_idx + p_len, 0] += p_sig * 0.90
-                    ping[p_idx:p_idx + p_len, 1] += p_sig * 1.10
+                is_steppe = "steppe" in str(cfg.get("subgenre", ""))
+                rev_n = min(vn, int(round(ctx.beat_dur * 0.72 * sr)))
+                dry_gap_n = min(vn // 4, int(round((0.12 if is_steppe else 0.095) * sr)))
+                if is_steppe:
+                    # Silky canyon reverb tail + reverse airy bronze suction swell (ZERO jarring metallic blip!)
+                    suck_n = min(vn, int(round(ctx.beat_dur * 0.85 * sr)))
+                    if suck_n > 64:
+                        ts_u = np.linspace(0.0, 1.0, suck_n)
+                        cs_n = ctx.rng.standard_normal(suck_n)
+                        ss_n = ctx.rng.standard_normal(suck_n) * 0.45
+                        rev_cr = butter_filter(np.column_stack([cs_n + ss_n, cs_n - ss_n]), [900.0, 9500.0], "band", order=2, sr=sr)
+                        rev_cr *= (np.power(ts_u, 2.2) * (1.0 - np.power(np.clip((ts_u - 0.88) / 0.12, 0.0, 1.0), 2.0)) * 0.22)[:, None]
+                        ping[vn - suck_n:vn] += rev_cr
+                else:
+                    if rev_n > 64 and vn > dry_gap_n + rev_n:
+                        tr = np.arange(rev_n, dtype=np.float64) / sr
+                        f_rk = ctx.root_f1 + 110.0 * np.exp(-tr / 0.032)
+                        rk = np.tanh(np.sin(np.cumsum(2.0 * np.pi * f_rk / sr)) * 2.2) * np.exp(-tr / 0.12)
+                        rk = butter_filter(rk[::-1], 75.0, "high", order=2, sr=sr) * np.power(np.linspace(0.0, 1.0, rev_n), 1.6) * 0.30
+                        p_end_rk = vn - dry_gap_n
+                        ping[p_end_rk - rev_n:p_end_rk, 0] += rk
+                        ping[p_end_rk - rev_n:p_end_rk, 1] += rk
+                    p_idx = int(vn * 0.34)
+                    p_len = min(vn - p_idx, int(0.14 * sr))
+                    if p_len > 32:
+                        tp = np.arange(p_len, dtype=np.float64) / sr
+                        p_sig = (
+                            np.sin(2.0 * np.pi * 620.0 * tp) * 0.45
+                            + np.sin(2.0 * np.pi * 1490.0 * tp) * 0.32
+                            + np.sin(2.0 * np.pi * 2380.0 * tp) * 0.22
+                            + np.sin(2.0 * np.pi * 3710.0 * tp) * 0.14
+                        ) * (1.0 - np.exp(-tp / 0.0015)) * np.exp(-tp / 0.042) * 0.32
+                        ping[p_idx:p_idx + p_len, 0] += p_sig * 0.90
+                        ping[p_idx:p_idx + p_len, 1] += p_sig * 1.10
                 vac_out = hp_ghost + air_swell + ping
-                if dry_gap_n > 32:
+                if dry_gap_n > 32 and not is_steppe:
                     vac_out[-dry_gap_n:] *= np.linspace(1.0, 0.12, dry_gap_n)[:, None]
                 xf_v = min(int(0.016 * sr), vn // 5)
                 wv = np.ones((vn, 1), dtype=np.float64)
@@ -457,36 +509,39 @@ def mix_and_master_rack(
         mix_clean = mix_clean[:exact_loop_samples].copy()
         for k in list(post_slots.keys()):
             post_slots[k] = post_slots[k][:exact_loop_samples]
-        rel_n = min(len(mix_clean) // 6, int(round(ctx.beat_dur * 1.0 * sr)))
+        # Steppe Short: full-power bar-aligned seamless loop wrap (0.75-beat smooth tail + reverb overflow wrapped into Bar 1!)
+        is_steppe_rel = "steppe" in str(cfg.get("subgenre", ""))
+        rel_beats = 0.75 if is_steppe_rel else 1.0
+        rel_n = min(len(mix_clean) // 4, int(round(ctx.beat_dur * rel_beats * sr)))
         if rel_n > 256:
             t_r = np.arange(rel_n, dtype=np.float64) / sr
             cr_n = ctx.rng.standard_normal(rel_n)
-            cr_s = ctx.rng.standard_normal(rel_n) * 0.24
+            cr_s = ctx.rng.standard_normal(rel_n) * 0.28
             cr_st = np.column_stack([cr_n + cr_s, cr_n - cr_s])
-            cr_hit = butter_filter(cr_st, [1400.0, 8400.0], "band", order=2, sr=sr) * ((1.0 - np.exp(-t_r / 0.008)) * np.exp(-t_r / 0.16))[:, None] * 0.18
-            imp_n = min(rel_n, int(0.18 * sr))
+            cr_hit = butter_filter(cr_st, [1400.0, 14800.0], "band", order=2, sr=sr) * ((1.0 - np.exp(-t_r / 0.006)) * np.exp(-t_r / 0.18))[:, None] * 0.22
+            imp_n = min(rel_n, int(0.22 * sr))
             t_im = t_r[:imp_n]
             f_im = ctx.root_f1 + 140.0 * np.exp(-t_im / 0.016)
-            k_end = np.tanh(np.sin(np.cumsum(2.0 * np.pi * f_im / sr)) * 2.4) * (1.0 - np.exp(-t_im / 0.003)) * np.exp(-t_im / 0.085) * 0.56
-            pre_src = mix_clean[-rel_n - min(rel_n, int(round(ctx.beat_dur * sr))):-rel_n].copy()
+            k_end = np.tanh(np.sin(np.cumsum(2.0 * np.pi * f_im / sr)) * 2.4) * (1.0 - np.exp(-t_im / 0.003)) * np.exp(-t_im / 0.11) * 0.62
+            pre_src = mix_clean[-rel_n - min(rel_n, int(round(ctx.beat_dur * 1.5 * sr))):-rel_n].copy()
             src_pad = np.vstack([pre_src, np.zeros((rel_n, 2), dtype=np.float64)])
-            tail_rv = fdn_reverb_8ch(src_pad, rt60_sec=2.2, hf_damp=None, reverb_lp_hz=4800.0, predelay_ms=8.0, mod_depth=1.0, sr=sr)[-rel_n:]
+            tail_rv = fdn_reverb_8ch(src_pad, rt60_sec=2.6 if is_steppe_rel else 2.2, hf_damp=None, reverb_lp_hz=8200.0 if is_steppe_rel else 4400.0, predelay_ms=8.0, mod_depth=1.2, sr=sr)[-rel_n:]
             tr_m = 0.5 * (tail_rv[:, 0] + tail_rv[:, 1])
-            tr_s = 0.5 * (tail_rv[:, 0] - tail_rv[:, 1]) * 0.50
+            tr_s = 0.5 * (tail_rv[:, 0] - tail_rv[:, 1]) * 0.54
             tail_rv = np.column_stack([tr_m + tr_s, tr_m - tr_s])
             u_r = np.linspace(0.0, 1.0, rel_n)
-            nat_env = np.exp(-u_r * 1.8)
-            tail_cos_n = min(rel_n // 3, int(round(0.075 * sr)))
+            nat_env = np.exp(-u_r * 1.65)
+            tail_cos_n = min(rel_n // 2, int(round((0.12 if is_steppe_rel else 0.075) * sr)))
             nat_env[-tail_cos_n:] *= 0.5 * (1.0 + np.cos(np.pi * np.linspace(0.0, 1.0, tail_cos_n)))
-            seg_end = mix_clean[-rel_n:] * np.exp(-t_r / 0.14)[:, None] + cr_hit + tail_rv * 0.85
+            seg_end = mix_clean[-rel_n:] * np.exp(-t_r / 0.18)[:, None] + cr_hit + tail_rv * (0.98 if is_steppe_rel else 0.85)
             seg_end[:imp_n, 0] += k_end
             seg_end[:imp_n, 1] += k_end
             em = 0.5 * (seg_end[:, 0] + seg_end[:, 1])
-            es = 0.5 * (seg_end[:, 0] - seg_end[:, 1]) * (1.0 - 0.40 * u_r)
+            es = 0.5 * (seg_end[:, 0] - seg_end[:, 1]) * (1.0 - 0.35 * u_r)
             mix_clean[-rel_n:] = np.column_stack([em + es, em - es]) * nat_env[:, None]
-            ov_n = min(len(overflow), len(mix_clean) // 8, int(round(0.16 * sr)))
+            ov_n = min(len(overflow), len(mix_clean) // 6, int(round((0.36 if is_steppe_rel else 0.16) * sr)))
             if ov_n > 64:
-                ov_hi = butter_filter(overflow[:ov_n], 280.0, "high", order=2, sr=sr) * np.linspace(0.32, 0.0, ov_n)[:, None]
+                ov_hi = butter_filter(overflow[:ov_n], 280.0, "high", order=2, sr=sr) * np.linspace(0.42 if is_steppe_rel else 0.32, 0.0, ov_n)[:, None]
                 mix_clean[:ov_n] += ov_hi
     else:
         mix_clean = mix_clean[:exact_loop_samples].copy()
@@ -510,20 +565,28 @@ def mix_and_master_rack(
     target_lufs = float(m_cfg.get("target_lufs") if m_cfg.get("target_lufs") is not None else cfg.get("target_lufs", -9.0))
 
     if has_seamless_loop:
-        # Identical mastering profile & tonal balance to Long (ZERO extra high-end tilt on Short!)
-        # Target Short LUFS = target_lufs + 0.38 (-8.72 LUFS -> strictly <= 0.45 LU QC gate, matching Long short-term punch!)
-        short_lufs = target_lufs + 0.38 if ctx.is_short else target_lufs
-        mastered_yt = master_audio(mix_clean, sr=sr, target_lufs=short_lufs, ceiling_dbtp=-1.20, root_hz=ctx.root_f1, profile=m_profile)
+        is_steppe_m = "steppe" in str(cfg.get("subgenre", ""))
+        if is_steppe_m:
+            # Unified Long-to-Short tonal match (tight sub, carved 210 Hz low-mid, balanced silky air!)
+            mix_clean = peaking_eq(mix_clean, 48.0, -2.0, q=0.9, sr=sr)
+            mix_clean = peaking_eq(mix_clean, 95.0, -1.4, q=1.0, sr=sr)
+            mix_clean = peaking_eq(mix_clean, 220.0, -2.0, q=1.1, sr=sr)
+            mix_clean = high_shelf_eq(mix_clean, 8800.0, -0.6, q=0.70, sr=sr)
+        short_lufs = target_lufs + 0.35 if ctx.is_short else target_lufs
+        mastered_yt = master_audio(mix_clean, sr=sr, target_lufs=short_lufs, ceiling_dbtp=-1.18 if is_steppe_m else -1.20, root_hz=ctx.root_f1, profile=m_profile)
         fi_n = min(int(0.004 * sr), len(mastered_yt) // 32)
         if fi_n > 8:
             mastered_yt[:fi_n] *= (0.5 * (1.0 - np.cos(np.pi * np.linspace(0.0, 1.0, fi_n))))[:, None]
-        fo_n = min(int(0.025 * sr), len(mastered_yt) // 16)
+        fo_sec = 0.032 if is_steppe_m else 0.025
+        fo_n = min(int(fo_sec * sr), len(mastered_yt) // 16)
         if fo_n > 16:
             mastered_yt[-fo_n:] *= (0.5 * (1.0 + np.cos(np.pi * np.linspace(0.0, 1.0, fo_n))))[:, None]
         mastered_yt[-1] = 0.0
         mastered_stream = mastered_yt.copy()
     else:
-        mastered_yt = master_audio(mix_clean, sr=sr, target_lufs=target_lufs, ceiling_dbtp=-1.18, root_hz=ctx.root_f1, profile=m_profile)
+        # Clean -1.18 dBTP WAV headroom (export_masters guarantees distributed 320k MP3 stays <= -1.16 dBTP!)
+        wav_ceil = float(m_cfg.get("ceiling_dbtp", -1.18)) if "steppe" in str(cfg.get("subgenre", "")) else -1.18
+        mastered_yt = master_audio(mix_clean, sr=sr, target_lufs=target_lufs, ceiling_dbtp=wav_ceil, root_hz=ctx.root_f1, profile=m_profile)
         mastered_stream = mastered_yt.copy()
 
     return mastered_yt, mastered_stream, post_slots

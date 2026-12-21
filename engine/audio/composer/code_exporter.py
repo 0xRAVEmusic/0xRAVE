@@ -18,9 +18,12 @@ _LOCAL_ALIAS = {
     "kick": "k",
     "bass": "b",
     "screech": "sc",
+    "dombra": "dm",
     "hook": "hk",
     "anthem": "an",
+    "kobyz": "kb",
     "piano": "pn",
+    "kopuz": "kp",
     "break": "br",
     "drums": "dr",
     "fx": "fx_",
@@ -55,11 +58,14 @@ def _short_mix_expr(
             d_part = " + ".join(ducked)
             expr = f"{top_part} + duck({d_part}, {kick_tok}){tail_sfx}"
             if len(f"mix = {expr}") > 54:
-                # Keep `tail_sfx` (`+ drop2_tail`) intact by tightening ducked terms before ever dropping reverb tail!
+                # Prefer clean PEP-8 spaced ducked terms if it fits <=56 chars before compacting!
                 d_tight = "+".join(ducked)
                 top_tight = " + ".join([kick_tok] + dry_no_fx)
+                cand_spaced_tail = f"{top_tight} + duck({d_part}, {kick_tok}){tail_sfx}"
                 cand_tail = f"{top_tight} + duck({d_tight}, {kick_tok}){tail_sfx}"
-                if len(f"mix = {cand_tail}") <= 56:
+                if len(f"mix = {cand_spaced_tail}") <= 56:
+                    expr = cand_spaced_tail
+                elif len(f"mix = {cand_tail}") <= 56:
                     expr = cand_tail
                 else:
                     top_compact = "+".join([kick_tok] + dry_no_fx)
@@ -102,11 +108,11 @@ def build_rack_hud_events(
     for sec in sec_ctxs:
         active = list(sec.active_slots)
         # Choose up to 2 hero rack expressions for lines 1-2 + clean `mix = ...` on line 3 (always <= 54 chars!)
-        priority_order = ("kick", "bass", "screech", "hook", "anthem", "piano", "break", "drums", "fx")
+        priority_order = ("kick", "bass", "screech", "dombra", "hook", "anthem", "kobyz", "piano", "kopuz", "break", "drums", "fx")
         ordered = [s for s in priority_order if s in active] + [s for s in active if s not in priority_order]
 
         def _emit(t_sec: float, phase: str, slots_now: List[str], c0: float, c1: float, fakeout: bool = False, switched: bool = False) -> None:
-            # In Zaag-Kick Climax (`switched=True`), drop `screech` cleanly so Anthem owns 1.5-5 kHz (100% parity across HUD, render_loop("zaag"), & master audio!)
+            # In Zaag-Kick Climax (`switched=True`), drop `screech` cleanly so Anthem owns 1.5-5 kHz (100% parity for 0x002!)
             if switched and "anthem" in slots_now and "screech" in slots_now:
                 slots_now = [s for s in slots_now if s != "screech"]
             sec_sub = SectionRenderContext(
@@ -123,23 +129,24 @@ def build_rack_hud_events(
             notes: List[str] = []
             # Pick 2 highest-signal active slots for lines 1 & 2
             hero_slots = [s for s in ordered if s in slots_now]
-            hook_slot = "screech" if "screech" in slots_now else ("hook" if "hook" in slots_now else None)
-            brk_slot = "piano" if "piano" in slots_now else ("break" if "break" in slots_now else None)
-            if is_short and sec.is_drop and "kick" in slots_now and "anthem" in slots_now:
-                pick = ["kick", "anthem"]
-            elif sec.is_build and "anthem" in slots_now:
-                # Put swept `supersaw_unison(..., fc=(c0,c1))` on Line 1 BEFORE `roll = snare_roll(...)` on BOTH Long & Short -> 100% match with swept anthem!
-                pick = ["anthem", brk_slot or "drums"]
+            hook_slot = next((s for s in ("screech", "dombra", "hook") if s in slots_now), None)
+            ant_slot = next((s for s in ("anthem", "kobyz") if s in slots_now), None)
+            brk_slot = next((s for s in ("piano", "kopuz", "break") if s in slots_now), None)
+            if is_short and sec.is_drop and "kick" in slots_now and ant_slot:
+                pick = ["kick", ant_slot]
+            elif sec.is_build and ant_slot:
+                # Put swept anthem on Line 1 BEFORE `roll = snare_roll(...)` on BOTH Long & Short -> 100% match!
+                pick = [ant_slot, brk_slot or "drums"]
             elif is_short and "layer_02" in sec.name.lower() and hook_slot and "bass" in slots_now:
                 pick = ["bass", hook_slot]
             elif is_short and len(hero_slots) >= 2:
                 pick = hero_slots[:2]
-            elif sec.is_drop2 and "anthem" in slots_now and "kick" in slots_now:
-                pick = ["kick", "anthem"]
+            elif sec.is_drop2 and ant_slot and "kick" in slots_now:
+                pick = ["kick", ant_slot]
             elif sec.is_drop and hook_slot and "bass" in slots_now:
                 pick = ["bass", hook_slot]
             elif sec.is_break and brk_slot:
-                pick = [brk_slot] + ([s for s in ("anthem", "fx") if s in slots_now][:1])
+                pick = [brk_slot] + ([s for s in (ant_slot, "fx") if s and s in slots_now][:1])
             elif sec.is_build and hook_slot:
                 pick = [hook_slot, "drums"]
             else:
@@ -163,12 +170,20 @@ def build_rack_hud_events(
                 slot_notes[sname] = mod.dsp_note(rc)
                 notes.append(slot_notes[sname])
 
-            # Section-scoped reverb bus symbol (ZERO cross-section stem bleed — anthem-less sections NEVER pull anthem reverb!)
+            # Section-scoped reverb bus symbol (for Steppe Shorts, use clean authentic `fdn_send(...)` instead of internal `*_tail` variable names!)
+            is_steppe_s = "steppe" in str(cfg.get("subgenre", ""))
             sec_tail_sym = (
                 "vault_tail" if sec.is_break
                 else ("build_tail" if sec.is_build
-                else ("drop1_tail" if ("anthem" not in slots_now) else "drop2_tail"))
+                else ("intro_short_tail" if (is_short and "drums" not in slots_now)
+                else ("drop2_tail" if (sec.is_drop2 or ant_slot is not None) else "drop1_tail")))
             )
+            if is_short and is_steppe_s:
+                sec_tail_sym = (
+                    "fdn_send(sw, 0.3)" if sec.is_build
+                    else ("fdn_send(b, 0.2)" if "drums" not in slots_now
+                    else ("fdn_send(dm)" if ant_slot is None else "drop2_tail"))
+                )
 
             if fakeout:
                 rem_slots = [s for s in slots_now if s not in ("kick", "bass", "fx")]
@@ -187,9 +202,11 @@ def build_rack_hud_events(
             else:
                 has_k = "kick" in slots_now
                 vac = sec.vacuum_beats if phase in ("B", "C") or sec.n_bars <= 8 else 0
-                has_melodic = any(s in slots_now for s in ("screech", "anthem", "piano", "hook", "break"))
-                # Exact 1:1 unified NumPy DSP math on Short Stage 1 (exact raw_tok_kick parity!) & Stage 5 (explicit sub_z + 0.42*saw_z zaag parity!)
-                if is_short and "layer_01" in sec.name.lower() and "kick" in slots_now:
+                has_melodic = any(s in slots_now for s in ("screech", "dombra", "anthem", "kobyz", "piano", "kopuz", "hook", "break"))
+                k_mod_name = str((rack_cfg.get("kick") or {}).get("module") or "")
+                k_sw_name = str((rack_cfg.get("kick") or {}).get("switch_module") or "")
+                # Exact 1:1 unified NumPy DSP math on Short Stage 1 (raw_tok_kick) & Stage 5 (gated_zaag_kick) ONLY when those modules are active!
+                if is_short and "layer_01" in sec.name.lower() and "kick" in slots_now and k_mod_name == "raw_tok_kick":
                     k_drv_s = round(float((rack_cfg.get("kick") or {}).get("drive", 3.1)), 1)
                     lines = [f"k = 0.85 * tanh(tail_k * {k_drv_s}) + 0.55 * tok_k"]
                     alias_map = {"kick": "k"}
@@ -197,31 +214,43 @@ def build_rack_hud_events(
                         b_mod = get_module(str(rack_cfg["bass"]["module"]))
                         lines.append(b_mod.hud_expr("b", rack_cfg["bass"], sec_sub))
                         alias_map["bass"] = "b"
-                elif is_short and switched and "kick" in slots_now:
+                elif is_short and switched and "kick" in slots_now and k_sw_name == "gated_zaag_kick":
                     k_drv_z = round(float((rack_cfg.get("kick") or {}).get("drive", 3.1)) * 1.15, 2)
                     lines = [f"k = tanh((sub_z + 0.42*saw_z) * {k_drv_z}) * gate_z"]
                     alias_map = {"kick": "k"}
-                    if "anthem" in slots_now and "anthem" in rack_cfg:
-                        a_mod = get_module(str(rack_cfg["anthem"]["module"]))
-                        lines.append(a_mod.hud_expr("an", rack_cfg["anthem"], sec_sub))
-                        alias_map["anthem"] = "an"
-                # Composite `sweep_lpf(...)` across ALL melodic build stems (100% parity with `# mode=SWEEP_LPF`!)
+                    if ant_slot and ant_slot in rack_cfg:
+                        a_mod = get_module(str(rack_cfg[ant_slot]["module"]))
+                        al_a = _LOCAL_ALIAS.get(ant_slot, "an")
+                        lines.append(a_mod.hud_expr(al_a, rack_cfg[ant_slot], sec_sub))
+                        alias_map[ant_slot] = al_a
+                # Composite `sweep_lpf(...)` across ALL melodic build stems (Steppe Build 2 emits true `war_davul_halftime` + `pitch_rise`!)
+                is_steppe_b2 = is_steppe_s and sec.is_build and ("2" in sec.name)
                 if sec.is_build and "drums" in slots_now:
-                    build_synths = [s for s in ("piano", "screech", "anthem", "hook") if s in slots_now]
+                    build_synths = [s for s in ("piano", "kopuz", "screech", "dombra", "anthem", "kobyz", "hook") if s in slots_now]
                     if build_synths:
                         sw_src = " + ".join(build_synths)
                         sw_ln = f"sw = sweep_lpf({sw_src}, {int(round(c0))}, {int(round(c1))})"
                         if len(sw_ln) > 54:
                             sw_ln = f"sw = sweep_lpf({'+'.join(build_synths)}, {int(round(c0))}, {int(round(c1))})"
-                        lines = [sw_ln, f"roll = snare_roll(bars={sec.n_bars})"]
-                        alias_map = {"drums": "roll"}
-                        rem_build = [s for s in slots_now if s not in build_synths and s != "drums"]
-                        terms_b = ["roll", "sw"] + rem_build + [sec_tail_sym]
+                        if is_steppe_b2:
+                            sw_ln = f"sw = pitch_rise(sweep_lpf({'+'.join(build_synths)}, {int(round(c0))}, {int(round(c1))}), 12)"
+                            if len(sw_ln) > 54:
+                                sw_ln = f"sw = pitch_rise(sweep_lpf(dombra+kobyz, {int(round(c0))}, {int(round(c1))}), 12)"
+                            lines = [sw_ln, f"dv = war_davul_halftime(bars={sec.n_bars})"]
+                            alias_map = {"drums": "dv"}
+                            rem_build = [s for s in slots_now if s not in build_synths and s != "drums"]
+                            terms_b = ["dv", "sw"] + rem_build + [sec_tail_sym]
+                        else:
+                            lines = [sw_ln, f"roll = snare_roll(bars={sec.n_bars})"]
+                            alias_map = {"drums": "roll"}
+                            rem_build = [s for s in slots_now if s not in build_synths and s != "drums"]
+                            terms_b = ["roll", "sw"] + rem_build + [sec_tail_sym]
                         mix_b = " + ".join(terms_b)
                         if vac > 0:
                             cand_b = f"mix = cut_tail({mix_b}, {vac})"
                             if len(cand_b) > 54:
-                                cand_b = f"mix = cut_tail({' + '.join(['roll', 'sw'] + rem_build)}, {vac})"
+                                base_b = ["dv" if is_steppe_b2 else "roll", "sw"] + rem_build
+                                cand_b = f"mix = cut_tail({' + '.join(base_b)}, {vac})"
                             mix_ln = cand_b
                         else:
                             mix_ln = f"mix = {mix_b}"
@@ -244,10 +273,10 @@ def build_rack_hud_events(
                         is_drop=sec.is_drop,
                         tail_sym=sec_tail_sym,
                     )
-                if sec.is_break and "anthem" in slots_now and "piano" in slots_now:
-                    # Truthful ascending supersaw swell: quiet pad (0.25) in Part 1 -> swelling anthem (0.65) in Part 2 (1:1 with audio!)
-                    pn_sym = alias_map.get("piano", "piano")
-                    an_sym = alias_map.get("anthem", "anthem")
+                if sec.is_break and ant_slot and brk_slot:
+                    # Truthful ascending anthem swell: quiet pad (0.25) in Part 1 -> swelling anthem (0.65) in Part 2 (1:1 with audio!)
+                    pn_sym = alias_map.get(brk_slot, brk_slot)
+                    an_sym = alias_map.get(ant_slot, ant_slot)
                     if phase == "A" and "fx" in slots_now:
                         mix_ln = f"mix = {pn_sym} + {an_sym} * 0.25 + fx_down + vault_tail"
                     else:
@@ -282,13 +311,43 @@ def build_rack_hud_events(
                             cand_sw = f"mix = {k_sym} + sweep_lpf(duck({b_sym}, {k_sym}), {int(round(c0))}, {int(round(c1))})"
                         if len(cand_sw) <= 56:
                             mix_ln = cand_sw
+                # Short Stage 2 (`LAYER_02_DOMBRA`): explicitly render `sweep_lpf(dombra_pluck(...), c0, c1)` matching cutoff metadata 1:1!
+                if is_short and is_steppe_s and "layer_02" in sec.name.lower() and "dombra" in alias_map:
+                    br_d = round(float((rack_cfg.get("dombra") or {}).get("brightness", 0.56)), 2)
+                    dm_sw_ln = f"dm = sweep_lpf(dombra_pluck(bright={br_d}), {int(round(c0))}, {int(round(c1))})"
+                    if len(dm_sw_ln) <= 56:
+                        lines = [ln for ln in lines if not ln.startswith("dm =")]
+                        lines.append(dm_sw_ln)
+                # Drop 2 Kobyz Climax: clean PEP-8 spacing + exact 0.45 Dombra gain matching `synth_snippet.py`!
+                if is_steppe_s and sec.is_drop2 and "dombra" in slots_now and "kobyz" in slots_now and "kick" in slots_now:
+                    k_sym_d = alias_map.get("kick", "kick")
+                    kb_sym_d = alias_map.get("kobyz", "kobyz")
+                    b_sym_d = alias_map.get("bass", "bass")
+                    dm_sym_d = alias_map.get("dombra", "dombra")
+                    mix_ln = f"mix = {k_sym_d} + drums + duck({b_sym_d} + {dm_sym_d}*0.45 + {kb_sym_d}, {k_sym_d})"
                 lines.append(mix_ln)
                 if switched and "kick" in slot_notes:
-                    note_txt = "ZAAG SWITCH: tanh((sin(ph)+0.42*saw)*3.56)*gate + oct anthem"
+                    if k_sw_name == "gated_zaag_kick":
+                        note_txt = "ZAAG SWITCH: tanh((sin(ph)+0.42*saw)*3.56)*gate + oct anthem"
+                    else:
+                        note_txt = slot_notes["kick"]
                 elif sec.is_break and brk_slot and brk_slot in slot_notes:
                     note_txt = slot_notes[brk_slot]
                 elif sec.is_build:
-                    note_txt = f"BUILD RISER: snare_roll({sec.n_bars} bars) + swept LPF + {vac}b vacuum"
+                    bar_unit = "bar" if sec.n_bars == 1 else "bars"
+                    if is_steppe_b2:
+                        note_txt = f"BUILD 2: war_davul_halftime({sec.n_bars} {bar_unit}) + +12st pitch rise + {vac}b vacuum"
+                    else:
+                        note_txt = f"BUILD RISER: snare_roll({sec.n_bars} {bar_unit}) + swept LPF + {vac}b vacuum"
+                elif is_intro_sec and (not is_short) and phase == "B":
+                    note_txt = f"DRUMS ENTRY: 60% war percussion + bass LPF {int(round(c0))}->{int(round(c1))}Hz"
+                elif is_intro_sec and (not is_short) and phase == "C":
+                    note_txt = f"FULL GROOVE: 100% drums + bass LPF opening {int(round(c0))}->{int(round(c1))}Hz"
+                elif sec.is_outro and (not is_short) and phase == "A":
+                    note_txt = f"OUTRO SWEEP: DJ beatmix strip + bass LPF {int(round(c0))}->{int(round(c1))}Hz"
+                elif sec.is_outro and (not is_short) and phase == "B":
+                    fb_o = max(1, int(sec.fade_last_bars or 4))
+                    note_txt = f"OUTRO FADE: {fb_o}-bar cosine fade + bass LPF {int(round(c0))}->{int(round(c1))}Hz"
                 elif (not sec.is_drop and not sec.is_build and not sec.is_break) and "kick" in slot_notes:
                     note_txt = slot_notes["kick"]
                 else:
@@ -322,7 +381,14 @@ def build_rack_hud_events(
         if sec.fakeout_bar is not None and sec.n_bars >= 16 and not is_short:
             fk_s = start_s + sec.fakeout_bar * bar_dur
             clx_s = start_s + (sec.fakeout_bar + 1) * bar_dur
-            _emit(start_s, "A", active, c0, c_mid, fakeout=False, switched=False)
+            # Steppe Drop 2: Bars 0-3 = Dombra Charge (Bar 64); Bar 4 (Bar 68 = 131.613s) = Kobyz Cinema Anthem enters!
+            is_steppe_d2 = ("steppe" in str(cfg.get("subgenre", ""))) and sec.is_drop2 and ("kobyz" in active) and (sec.fakeout_bar >= 10)
+            if is_steppe_d2:
+                kb_in_s = start_s + 4 * bar_dur
+                _emit(start_s, "A0", [s for s in active if s != "kobyz"], c0, c_mid, fakeout=False, switched=False)
+                _emit(kb_in_s, "A", active, c0, c_mid, fakeout=False, switched=False)
+            else:
+                _emit(start_s, "A", active, c0, c_mid, fakeout=False, switched=False)
             _emit(fk_s, "B", [s for s in active if s not in ("kick", "bass")], c_mid, c_mid, fakeout=True, switched=False)
             sw_flag = sec.kick_switch_after is not None and sec.kick_switch_after <= (sec.fakeout_bar + 1)
             if sec.is_drop2 and sec.n_bars >= 32:
@@ -431,7 +497,62 @@ def export_rack_standalone_script(cfg: Dict[str, Any]) -> str:
         m_name = str(rc["module"])
         slot_builders.append(f'        "{slot}": {m_name}(),')
     slot_builders_str = "\n".join(slot_builders)
-    all_slot_names = [repr(s) for s in rack_cfg.keys()] + [repr(x) for x in ("fdn_tail", "vault_tail", "drop1_tail", "build_tail", "drop2_tail", "fdn_send", "fx_down", "bar_cut", "ph_tok", "f_tok", "env_k", "tail_k", "tok_k", "sub_z", "saw_z", "gate_z", "tanh", "sin", "cumsum", "clip", "duck", "mute_bar", "cut_tail", "sweep_lpf", "fade_out", "snare_roll", "impact_downlifter", "render_loop") + tuple(seen_mods)]
+
+    # Track-bespoke zero-leak code export (NEVER leak 0x002 hardstyle symbols into non-hardstyle tracks!)
+    is_hardstyle_kick = ("raw_tok_kick" in seen_mods) or ("gated_zaag_kick" in seen_mods)
+    is_steppe_track = ("steppe_war_kick" in seen_mods) or ("dombra_pluck" in seen_mods)
+    riff_const_lines = (
+        f"SCREECH_RIFF = {sc_riff}  # Exact synced YAML hook_riff (step, degree, dur_steps)\n"
+        f"SCREECH_PAT_LEN = {max(16, int(sc_len))}"
+        if is_hardstyle_kick
+        else f"HOOK_RIFF = {sc_riff}  # Exact synced YAML hook_riff (step, degree, dur_steps)\n"
+             f"HOOK_PAT_LEN = {max(16, int(sc_len))}"
+    )
+    hs_lazy_names = ["ph_tok", "f_tok", "env_k", "tail_k", "tok_k", "sub_z", "saw_z", "gate_z"] if is_hardstyle_kick else []
+    lazy_attr_list = list(rack_cfg.keys()) + ["fdn_tail", "vault_tail", "intro_short_tail", "drop1_tail", "build_tail", "drop2_tail", "fx_down", "bar_cut"] + hs_lazy_names
+    all_slot_names = [repr(s) for s in lazy_attr_list] + [repr(x) for x in ("fdn_send", "tanh", "sin", "cumsum", "clip", "duck", "mute_bar", "cut_tail", "sweep_lpf", "pitch_rise", "war_davul_halftime", "fade_out", "snare_roll", "impact_downlifter", "render_loop") + tuple(seen_mods)]
+
+    hs_precomp_block = '''
+        # Exact per-beat phase-reset `tail_k`, `tok_k`, and explicit `sub_z`/`saw_z`/`gate_z` matching raw_tok_kick() & gated_zaag_kick() 1:1!
+        beat_n = max(64, int(round(BEAT_SEC * SR)))
+        n_rep = int(np.ceil(N_LOOP / beat_n))
+        tb = np.arange(beat_n, dtype=np.float64) / SR
+        df_beat = 2.0 * np.pi * (ROOT_HZ + 145.0 * np.exp(-tb / 0.016) + 42.0 * np.exp(-tb / 0.045)) / SR
+        ph_beat = np.cumsum(df_beat)
+        env_beat = np.exp(-tb / 0.145)
+        tail_beat = (np.sin(ph_beat) * 0.86 + np.sin(ph_beat * 2.0) * 0.22) * env_beat
+        tok_beat = np.tanh(np.sin(np.cumsum(2.0 * np.pi * (240.0 + 600.0 * np.exp(-tb / 0.0075)) / SR)) * np.exp(-tb / 0.013) * 2.2)
+        tok_beat[int(0.036 * SR):] = 0.0
+        stems["ph_tok"] = stereo(np.tile(ph_beat, n_rep)[:N_LOOP])
+        stems["f_tok"] = stereo(np.tile(df_beat, n_rep)[:N_LOOP])
+        stems["env_k"] = stereo(np.tile(env_beat, n_rep)[:N_LOOP])
+        stems["tail_k"] = stereo(np.tile(tail_beat, n_rep)[:N_LOOP])
+        stems["tok_k"] = stereo(np.tile(tok_beat, n_rep)[:N_LOOP])
+        f_zb = ROOT_HZ + 190.0 * np.exp(-tb / 0.011) + 55.0 * np.exp(-tb / 0.036)
+        ph_zb = np.cumsum(2.0 * np.pi * f_zb / SR)
+        sub_b = np.sin(ph_zb) * np.exp(-tb / 0.145) * 0.78
+        saw_b = (2.0 * ((ph_zb / (2.0 * np.pi)) % 1.0) - 1.0) * np.exp(-tb / 0.055)
+        gate_b = np.where(tb <= 0.145, 1.0, 0.5 * (1.0 + np.cos(np.pi * np.clip((tb - 0.145) / 0.005, 0.0, 1.0))))
+        stems["sub_z"] = stereo(np.tile(sub_b, n_rep)[:N_LOOP])
+        stems["saw_z"] = stereo(np.tile(saw_b, n_rep)[:N_LOOP])
+        stems["gate_z"] = stereo(np.tile(gate_b, n_rep)[:N_LOOP])''' if is_hardstyle_kick else ""
+
+    brk_key = next((s for s in ("kopuz", "piano", "break") if s in rack_cfg), "piano")
+    hk_key = next((s for s in ("dombra", "screech", "hook") if s in rack_cfg), "screech")
+    an_key = next((s for s in ("kobyz", "anthem") if s in rack_cfg), "anthem")
+
+    if is_steppe_track:
+        climax_branch = '''    elif sec == "gallop":
+        kg = steppe_gallop_kick(drive=2.79, tail_ms=174)
+        kb = kobyz_sybyzgy_lead(voices=7, oct=1)
+        mix = kg + dr + duck(b + hk * 0.45 + kb, kg) + ns["drop2_tail"]'''
+        sec_doc = "drop1 | drop2 | gallop | breakdown"
+    else:
+        climax_branch = '''    elif sec == "zaag":
+        kz = gated_zaag_kick(drive=3.56, gate_ms=145) if "gated_zaag_kick" in globals() else k
+        az = supersaw_unison(fc=(2300, 3400), oct=1) if "supersaw_unison" in globals() else an
+        mix = kz + dr + duck(b + az, kz) + ns["drop2_tail"]'''
+        sec_doc = "drop1 | drop2 | zaag | breakdown"
 
     return f'''"""0xRAVE [{track_id}] — {title} ({bpm} BPM, {key} {scale_title}) Modular Rack Pure-Python 4-Bar DSP Core.
 
@@ -455,8 +576,7 @@ N_BARS = 4
 N_LOOP = int(round(N_BARS * BAR_SEC * SR))
 ROOT_HZ = {root_f1}
 SCALE_RATIOS = {ratios}  # {key} {scale_title} (full degrees 0..9)
-SCREECH_RIFF = {sc_riff}  # Exact synced YAML hook_riff (step, degree, dur_steps)
-SCREECH_PAT_LEN = {max(16, int(sc_len))}
+{riff_const_lines}
 ANTHEM_MEL = {an_mel}  # Exact synced YAML anthem_melody (step, degree, dur_steps)
 ANTHEM_PAT_LEN = {max(16, int(an_len))}
 ANTHEM_CHORDS = {an_chords}
@@ -574,7 +694,7 @@ def snare_roll(bars: int = 8, accel: str = "1/4->1/32", n: int = N_LOOP) -> np.n
 
 
 def impact_downlifter(n: int = N_LOOP) -> np.ndarray:
-    """Calm breakdown atmospheric downlifter sweep (distinct from gated stadium_riser)."""
+    """Calm breakdown atmospheric downlifter sweep."""
     rng = np.random.default_rng(606)
     dn = min(n, int(round(BAR_SEC * 1.5 * SR)))
     t = np.arange(dn, dtype=np.float64) / SR
@@ -654,6 +774,42 @@ def fdn_send(sig: np.ndarray, wet: float = 0.35, rt60: float = 3.2) -> np.ndarra
     return fdn_reverb_lite(sig, rt60=rt60) * float(wet)
 
 
+def war_davul_halftime(bars: int = 8, n: int = N_LOOP) -> np.ndarray:
+    """Ceremonial half-time Büyük Savaş Davulu war-drum build cadence honoring `bars`."""
+    out = np.zeros((n, 2), dtype=np.float64)
+    tn = min(n, int(0.26 * SR))
+    t = np.arange(tn, dtype=np.float64) / SR
+    ph = np.cumsum(2.0 * np.pi * (ROOT_HZ * 2.0 + 95.0 * np.exp(-t / 0.016)) / SR)
+    tom = np.tanh((np.sin(ph) * 0.78 + np.sin(ph * 1.594) * 0.24) * np.exp(-t / 0.115) * 1.55)
+    req_bars = max(1, int(bars))
+    vis_bars = min(N_BARS, req_bars)
+    start_b = max(0, N_BARS - vis_bars)
+    base_prog = float(max(0, req_bars - N_BARS)) / float(req_bars)
+    for bi in range(vis_bars):
+        b = start_b + bi
+        prog = base_prog + (1.0 - base_prog) * (bi / max(1.0, float(vis_bars)))
+        for st in (0, 6, 8, 14):
+            p0 = int(round((b * 16 + st) * STEP_SEC * SR))
+            p1 = min(n, p0 + tn)
+            if p1 > p0:
+                amp = (0.72 + 0.30 * prog) * (1.0 if st in (0, 8) else 0.72)
+                out[p0:p1, 0] += tom[:p1 - p0] * amp
+                out[p0:p1, 1] += tom[:p1 - p0] * amp
+    return out
+
+
+def pitch_rise(sig: np.ndarray, semis: float = 12.0) -> np.ndarray:
+    """Expressive upward pitch-bend sweep across the second half of a build section."""
+    arr = stereo(sig)
+    n = len(arr)
+    u = np.linspace(0.0, 1.0, n)
+    rate = 1.0 + (2.0 ** (float(semis) / 12.0) - 1.0) * np.power(np.clip((u - 0.5) / 0.5, 0.0, 1.0), 1.8)
+    idx = np.clip(np.cumsum(rate) * (n / max(1.0, float(np.sum(rate)))), 0.0, n - 1.001)
+    i0 = idx.astype(int)
+    frac = (idx - i0)[:, None]
+    return arr[i0] * (1.0 - frac) + arr[np.minimum(n - 1, i0 + 1)] * frac
+
+
 {mods_joined}
 
 
@@ -667,69 +823,47 @@ def load_hud_namespace() -> dict[str, object]:
 {slot_builders_str}
         }}
         z0 = np.zeros((N_LOOP, 2), dtype=np.float64)
-        # Section-isolated FDN tails (ZERO cross-section stem bleed: Breakdown NEVER leaks drums/screech, Drop 1 NEVER leaks piano/anthem!)
-        stems["vault_tail"] = fdn_send(stems.get("piano", z0) + stems.get("anthem", z0) * 0.45, wet=0.42, rt60=3.8)
-        stems["drop1_tail"] = fdn_send(stems.get("drums", z0) + stems.get("screech", z0), wet=0.32, rt60=2.4)
-        stems["build_tail"] = fdn_send(stems.get("drums", z0) + stems.get("screech", z0) + stems.get("anthem", z0), wet=0.34, rt60=2.8)
-        stems["drop2_tail"] = fdn_send(stems.get("drums", z0) + stems.get("anthem", z0) + stems.get("screech", z0) * 0.5, wet=0.34, rt60=3.2)
+        # Section-isolated FDN tails (ZERO cross-section stem bleed!)
+        brk_s = stems.get("{brk_key}", z0)
+        hk_s = stems.get("{hk_key}", z0)
+        an_s = stems.get("{an_key}", z0)
+        dr_s = stems.get("drums", z0)
+        stems["vault_tail"] = fdn_send(brk_s + an_s * 0.45, wet=0.42, rt60=3.8)
+        stems["intro_short_tail"] = fdn_send(hk_s, wet=0.28, rt60=2.2)
+        stems["drop1_tail"] = fdn_send(dr_s + hk_s, wet=0.32, rt60=2.4)
+        stems["build_tail"] = fdn_send(dr_s + hk_s + an_s, wet=0.34, rt60=2.8)
+        stems["drop2_tail"] = fdn_send(dr_s + an_s + hk_s * 0.5, wet=0.34, rt60=3.2)
         stems["fdn_tail"] = stems["drop2_tail"]
         stems["fx_down"] = impact_downlifter()
-        stems["bar_cut"] = slice(int(round(8.0 * BEAT_SEC * SR)), int(round(12.0 * BEAT_SEC * SR)))
-        # Exact per-beat phase-reset `tail_k`, `tok_k`, and explicit `sub_z`/`saw_z`/`gate_z` matching raw_tok_kick() & gated_zaag_kick() 1:1!
-        beat_n = max(64, int(round(BEAT_SEC * SR)))
-        n_rep = int(np.ceil(N_LOOP / beat_n))
-        tb = np.arange(beat_n, dtype=np.float64) / SR
-        df_beat = 2.0 * np.pi * (ROOT_HZ + 145.0 * np.exp(-tb / 0.016) + 42.0 * np.exp(-tb / 0.045)) / SR
-        ph_beat = np.cumsum(df_beat)
-        env_beat = np.exp(-tb / 0.145)
-        tail_beat = (np.sin(ph_beat) * 0.86 + np.sin(ph_beat * 2.0) * 0.22) * env_beat
-        tok_beat = np.tanh(np.sin(np.cumsum(2.0 * np.pi * (240.0 + 600.0 * np.exp(-tb / 0.0075)) / SR)) * np.exp(-tb / 0.013) * 2.2)
-        tok_beat[int(0.036 * SR):] = 0.0
-        stems["ph_tok"] = stereo(np.tile(ph_beat, n_rep)[:N_LOOP])
-        stems["f_tok"] = stereo(np.tile(df_beat, n_rep)[:N_LOOP])
-        stems["env_k"] = stereo(np.tile(env_beat, n_rep)[:N_LOOP])
-        stems["tail_k"] = stereo(np.tile(tail_beat, n_rep)[:N_LOOP])
-        stems["tok_k"] = stereo(np.tile(tok_beat, n_rep)[:N_LOOP])
-        f_zb = ROOT_HZ + 190.0 * np.exp(-tb / 0.011) + 55.0 * np.exp(-tb / 0.036)
-        ph_zb = np.cumsum(2.0 * np.pi * f_zb / SR)
-        # Explicit separate sine sub-body (`sub_z`) + pure decaying saw (`saw_z`) + cosine gate (`gate_z`) — 1:1 with gated_zaag_kick()!
-        sub_b = np.sin(ph_zb) * np.exp(-tb / 0.145) * 0.78
-        saw_b = (2.0 * ((ph_zb / (2.0 * np.pi)) % 1.0) - 1.0) * np.exp(-tb / 0.055)
-        gate_b = np.where(tb <= 0.145, 1.0, 0.5 * (1.0 + np.cos(np.pi * np.clip((tb - 0.145) / 0.005, 0.0, 1.0))))
-        stems["sub_z"] = stereo(np.tile(sub_b, n_rep)[:N_LOOP])
-        stems["saw_z"] = stereo(np.tile(saw_b, n_rep)[:N_LOOP])
-        stems["gate_z"] = stereo(np.tile(gate_b, n_rep)[:N_LOOP])
+        stems["bar_cut"] = slice(int(round(8.0 * BEAT_SEC * SR)), int(round(12.0 * BEAT_SEC * SR))){hs_precomp_block}
         _LAZY_CACHE.update(stems)
     return dict(_LAZY_CACHE)
 
 
 def __getattr__(name: str):
     """PEP 562 lazy attribute lookup: bare `import` is instant (<5 ms); stems render only when accessed."""
-    if name in ({", ".join(repr(s) for s in list(rack_cfg.keys()) + ["fdn_tail", "vault_tail", "drop1_tail", "build_tail", "drop2_tail", "fx_down", "bar_cut", "ph_tok", "f_tok", "env_k", "tail_k", "tok_k", "sub_z", "saw_z", "gate_z"])}):
+    if name in ({", ".join(repr(s) for s in lazy_attr_list)}):
         return load_hud_namespace()[name]
     raise AttributeError(f"module {{__name__!r}} has no attribute {{name!r}}")
 
 
 def render_loop(section: str = "drop2") -> np.ndarray:
-    """Render a clean, section-isolated 4-bar arrangement matching the master (drop1 | drop2 | zaag | breakdown)."""
+    """Render a clean, section-isolated 4-bar arrangement matching the master ({sec_doc})."""
     ns = load_hud_namespace()
     sec = str(section or "drop2").lower()
     k = ns.get("kick", np.zeros((N_LOOP, 2)))
     b = ns.get("bass", np.zeros((N_LOOP, 2)))
     dr = ns.get("drums", np.zeros((N_LOOP, 2)))
-    sc = ns.get("screech", np.zeros((N_LOOP, 2)))
-    an = ns.get("anthem", np.zeros((N_LOOP, 2)))
-    pn = ns.get("piano", np.zeros((N_LOOP, 2)))
+    hk = ns.get("{hk_key}", np.zeros((N_LOOP, 2)))
+    an = ns.get("{an_key}", np.zeros((N_LOOP, 2)))
+    brk = ns.get("{brk_key}", np.zeros((N_LOOP, 2)))
     if sec == "drop1":
-        mix = k + dr + duck(b + sc, k) + ns["drop1_tail"]
+        mix = k + dr + duck(b + hk, k) + ns["drop1_tail"]
     elif sec == "breakdown":
-        mix = pn + an * 0.65 + ns["vault_tail"]
-    elif sec == "zaag":
-        kz = gated_zaag_kick(drive=3.56, gate_ms=145) if "gated_zaag_kick" in globals() else k
-        az = supersaw_unison(fc=(2300, 3400), oct=1) if "supersaw_unison" in globals() else an
-        mix = kz + dr + duck(b + az, kz) + ns["drop2_tail"]
-    else:  # drop2 default: clean club Drop 2 (section-isolated drop2_tail — ZERO piano/riser leak!)
-        mix = k + dr + duck(b + sc * 0.55 + an, k) + ns["drop2_tail"]
+        mix = brk + an * 0.65 + ns["vault_tail"]
+{climax_branch}
+    else:  # drop2 default: clean section-isolated Drop 2
+        mix = k + dr + duck(b + hk * 0.45 + an, k) + ns["drop2_tail"]
     rms = float(np.sqrt(np.mean(mix * mix))) + 1e-12
     mix = np.tanh(mix * (0.32 / rms)) * 0.87
     return mix

@@ -11,7 +11,7 @@ VALID_KEYS = {"C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#",
 VALID_SCALES = {"minor", "aeolian", "phrygian", "harmonic_minor", "dorian", "locrian"}
 VALID_SUBGENRES = {
     "berlin_dark", "neon_acid_rave", "industrial_hard", "cyberpunk_ebm", "hypnotic_melodic",
-    "raw_gym_hardstyle", "schranz", "neurofunk_dnb", "phonk_techno",
+    "raw_gym_hardstyle", "schranz", "neurofunk_dnb", "phonk_techno", "steppe_ethno_rave",
 }
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 

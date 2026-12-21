@@ -191,8 +191,8 @@ def master_audio(
     else:  # club_balanced / melodic_wide
         x = butter_filter(x, 26.0, "high", order=3, sr=sr)
         x = peaking_eq(x, freq_hz=220.0, gain_db=-1.2, q=0.95, sr=sr)
-        x = high_shelf_eq(x, freq_hz=8500.0, gain_db=-1.4, q=0.70, sr=sr)
-        x = butter_filter(x, 18200.0, "low", order=2, sr=sr)
+        x = high_shelf_eq(x, freq_hz=9600.0, gain_db=-0.6, q=0.70, sr=sr)
+        x = butter_filter(x, 19400.0, "low", order=2, sr=sr)
         mid_s = 0.5 * (x[:, 0] + x[:, 1])
         side_s = 0.5 * (x[:, 0] - x[:, 1])
         side_s = butter_filter(side_s, 200.0, "high", order=4, sr=sr)

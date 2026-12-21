@@ -1,0 +1,134 @@
+# 0x003 — TURAN PULSE (0xRAVE v6.0 Modular Rack Architecture)
+# Single-center configuration inheriting `steppe_ethno_rave` preset:
+#   - 124 BPM G Aeolian (49.00 Hz sub root) — Epic Turkic Steppe Tribal Techno
+#   - Physical-modeling Karplus-Strong Kazakh Dombra (+ D3 open-string sympathetic drone)
+#   - Khöömei / Kargyraa 3-band vocal-tract formant sub-bass + Büyük Savaş Davulu gallop drums
+#   - Bowed horsehair Kobyz + breathy Sybyzgy steppe flute anthem + Horde Gallop Climax switch
+#   - Zero samples, zero DAW, 0% AI Audio — 100% original pure-Python math!
+
+preset: "steppe_ethno_rave"
+track_id: "0x003"
+title: "TURAN PULSE"
+subgenre: "steppe_ethno_rave"
+bpm: 124
+key: "G"
+scale: "aeolian"
+seed: 7303
+github_repo_url: "https://github.com/0xRAVEmusic/0xRAVE"
+camera_archetype: "steppe_canyon_solar_totem_and_aurora_horizon"
+
+visual:
+  biome: "turan_steppe_canyon"
+  palette: ["#FFB300", "#00E5D4"]
+  hud_layout: "split_telemetry_v2"
+  thumb_strategy: "split_ab_v2"
+  telemetry_slots:
+    kick: "kick"
+    bass: "bass"
+    acid: "dombra"
+    lead: "kobyz"
+
+mastering:
+  profile: "club_balanced"
+  target_lufs: -8.9
+  ceiling_dbtp: -1.18
+  stereo_width: 1.05
+
+# High-CTR, Non-Redundant Multi-Platform Packaging (distinct from 0x001 & 0x002!)
+yt_title_override: "I Coded Throat-Singing Techno in Pure Python | TURAN PULSE"
+yt_short_title_override: "I Coded Throat-Singing Techno in Pure Python (0 Samples)"
+short_hook_title: "0 SAMPLES · PURE PYTHON\nCODING THROAT-SINGING RAVE"
+short_layer2_title: "ADD KARPLUS-STRONG DOMBRA\n+ SWUNG WAR DRUMS · 124 BPM"
+short_build_title: "FILTER SWEEP + WAR ROLL\nDROP IMMINENT"
+short_drop_title: "TURAN STEPPE DROP\nDOMBRA + BOWED KOBYZ"
+short_climax_title: "HORDE GALLOP CLIMAX\nOCTAVE-UP KICK SWITCH"
+thumb_headline_a: ["0 SAMPLES.", "PYTHON RAVE."]
+thumb_headline_b: ["0 SAMPLES.", "STEPPE TECHNO."]
+
+extra_tags:
+  - "dombra"
+  - "turan"
+  - "throat singing techno"
+  - "python music"
+  - "coding techno"
+  - "turkic techno"
+  - "ethno techno"
+  - "tribal techno"
+  - "throat singing"
+  - "algorave"
+  - "live coding"
+  - "rave"
+  - "dsp"
+  - "melodic techno"
+  - "sound design"
+  - "coding music"
+  - "synthesizer"
+  - "karplus strong"
+  - "0xRAVE"
+
+engineering_note: |
+  - Intro → Drop 1 ({d1_ts}): 124 BPM swung frame-drum groove & 49.0 Hz stretched-hide war kick lock into a rolling Khöömei throat-singing sub-bass and resonant Karplus-Strong Dombra riff with open D3 sympathetic drone ({key_str}).
+  - Steppe Breakdown ({br_ts}): Drumless cavern vault stripping back to plucked Kopuz arpeggios, a solemn 49/73.4 Hz fifth drone, and a sweeping 7-voice dark bowed steppe string melody before Build 2 rises on half-time war davul stomps and an upward pitch-bend.
+  - Drop 2 & Climax ({d2_ts} → {clx_ts}): Explosive 4-bar Dombra charge launching into the soaring bowed Kobyz anthem (with sparse rhythmic Dombra counter-strums at 0.45 gain), breaking at the {fk_ts} war-drum fakeout into a syncopated Horde Gallop kick-switch & octave-up climax at {clx_ts}.
+
+signal_flow_override: |
+  100% pure-Python DSP (zero DAW, zero samples, zero AI audio) in {key_str} ({root_f1} Hz fundamental): 3 ms lookahead kick-to-bass sidechain ducking, phase-locked mono sub below 120 Hz, and dotted-8th tape ping-pong delay. The linked GitHub script runs a self-contained pure NumPy/SciPy 4-bar core (with a 4-channel Hadamard FDN reverb), while the full {total_bars_long}-bar master renders via Numba-accelerated waveguides, time-varying ZDF vocal formants, 8-channel modulated Hadamard FDN reverb, and 4x-oversampled (192 kHz) true-peak limiting at {lufs_meas} LUFS / {tp_meas} dBTP (48 kHz / 24-bit WAV), driving a {biome_prose}.
+
+inline_code_override: |
+  import numpy as np
+  from scipy.io import wavfile
+  from scipy.signal import butter, sosfilt
+  SR, BPM = 48000, {bpm}
+  step_n = int(SR * 60 / BPM / 4)
+  beat_n = step_n * 4
+  n = beat_n * 8
+  tb = np.arange(beat_n) / SR
+  f_k = {root_f1} + 132 * np.exp(-tb / 0.019) + 38 * np.exp(-tb / 0.056)
+  k = np.tanh(np.sin(np.cumsum(2 * np.pi * f_k / SR)) * np.exp(-tb / 0.17) * 2.25)
+  k /= (np.max(np.abs(k)) + 1e-9)
+  t = np.arange(n) / SR
+  glo = np.tanh((2 * ((t * {root_f1} * 2) % 1) - 1 + 0.5 * np.sin(2 * np.pi * {root_f1} * t)) * 2.3)
+  sos_f = butter(2, [680 / (SR * 0.5), 1320 / (SR * 0.5)], btype='band', output='sos')
+  throat = np.sin(2 * np.pi * {root_f1} * t) * 0.55 + sosfilt(sos_f, glo) * 0.45
+  rng = np.random.default_rng(73)
+  dombra = np.zeros(n)
+  notes = [196.0, 293.66, 261.63, 233.08, 293.66, 261.63, 233.08, 196.0]
+  for i, fq in enumerate(notes):
+      d = int(SR / fq); buf = rng.standard_normal(d) * 0.8
+      ln = min(n - i * beat_n, int(0.42 * SR))
+      for j in range(ln):
+          s = buf[j % d]; dombra[i * beat_n + j] += s
+          buf[j % d] = 0.9935 * (0.8 * s + 0.2 * buf[(j - 1) % d])
+  mix = np.tile(k * 0.65, 8) + throat * 0.36 + dombra * 0.45
+  mix /= (np.max(np.abs(mix)) + 1e-9)
+  wavfile.write('{slug}_2bar.wav', SR, (mix * 30000).astype(np.int16))
+
+short_excerpt_label: "49.0 Hz War Kick + Karplus-Strong Dombra → WAV"
+short_excerpt_override: |
+  import numpy as np; from scipy.io import wavfile
+  SR, n = 48000, int(48000 * 60 / {bpm}); t = np.arange(n) / SR
+  k = np.tanh(np.sin(np.cumsum(2*np.pi*({root_f1}+132*np.exp(-t/0.019))/SR))*np.exp(-t/0.17)*2.25)
+  d = int(SR / 196.0); buf = np.random.default_rng(7).standard_normal(d) * 0.8; plk = np.zeros(n)
+  for j in range(n): s = buf[j%d]; plk[j] = s; buf[j%d] = 0.994*(0.8*s+0.2*buf[(j-1)%d])
+  wavfile.write('{slug}_4beat.wav', SR, (np.tile(np.clip(k*0.62+plk*0.48,-1,1),4)*30000).astype(np.int16))
+
+pinned_comment_long: |
+  Drop 1 ({d1_ts}) vs the {fk_ts} Horde Gallop kick-switch — which section hits harder? Also: what traditional folk instrument should I synthesize in pure Python next?
+
+pinned_comment_short: >-
+  Wait for the {short_drop_ts} drop + 0:12 Horde Gallop kick-switch — what folk instrument should I code in Python next? Full 3:21 track + open-source code in Related Video ↙
+
+tiktok_caption_override: |
+  0 samples. 0 DAW. Throat-singing techno in Python — wait for 0:12.
+  Which traditional instrument should I code next?
+  Track: 0xRAVE — TURAN PULSE (4-bar Python DSP core in bio)
+
+  #python #techno #throatsinging #musicproducer #coding #dombra #tribaltechno
+
+reels_caption_override: |
+  0 samples. 0 DAW. Send this to a producer who swears you need $500 plugins to make club-ready techno.
+
+  49 Hz war kick + Karplus-Strong Dombra + F1/F2/F3 throat-singing formants coded in pure Python.
+  Comment PYTHON if you want the GitHub DSP core · Track: 0xRAVE — TURAN PULSE (0x003).
+
+  #python #techno #throatsinging #musicproducer #coding #dombra #tribaltechno #sounddesign #algorave

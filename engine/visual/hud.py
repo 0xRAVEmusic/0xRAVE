@@ -168,11 +168,11 @@ class LiveCodeHUD:
         if isinstance(slot_labels, dict):
             for k in ("kick", "bass", "acid", "lead"):
                 if slot_labels.get(k):
-                    self.slot_labels[k] = str(slot_labels[k]).upper()[:10]
+                    self.slot_labels[k] = str(slot_labels[k]).upper()[:12]
         elif isinstance(slot_labels, (list, tuple)):
             for k, lbl in zip(("kick", "bass", "acid", "lead"), slot_labels):
                 if lbl:
-                    self.slot_labels[k] = str(lbl).upper()[:10]
+                    self.slot_labels[k] = str(lbl).upper()[:12]
         elif self.is_rack:
             tslots = vis_cfg.get("telemetry_slots") or {}
             rack_cfg = cfg.get("rack") or {}
@@ -929,10 +929,10 @@ class LiveCodeHUD:
         if is_break:
             return "FILTER MODULATION (DRUMLESS)"
         k_lbl = kick_label or self.slot_labels["kick"]
-        has_k = any(x in live_layers for x in ("kick", "raw_kick", "zaag_kick", "gated_zaag_kick"))
-        has_s = any(x in live_layers for x in ("screech", "acid", "lead"))
-        has_a = any(x in live_layers for x in ("anthem", "supersaw", "chords"))
-        has_d = any(x in live_layers for x in ("drums", "hats", "perc", "industrial_kit"))
+        has_k = any(x in live_layers for x in ("kick", "raw_kick", "zaag_kick", "gated_zaag_kick", "steppe_war_kick", "steppe_gallop_kick"))
+        has_s = any(x in live_layers for x in ("screech", "dombra", "acid", "hook", "lead"))
+        has_a = any(x in live_layers for x in ("anthem", "kobyz", "supersaw", "chords"))
+        has_d = any(x in live_layers for x in ("drums", "hats", "perc", "industrial_kit", "steppe_war_drums"))
         if has_k and has_a:
             return f"{k_lbl} / {self.slot_labels['lead']} SEQ"
         if has_k and has_s:
@@ -992,27 +992,39 @@ class LiveCodeHUD:
         raw_lines = code_event.get("code_block") or [code_event.get("code_line", "render_step()")]
         dsp_note = str(code_event.get("dsp_note") or "").strip()
         code_joined = " ".join(raw_lines)
-        is_switched = bool(code_event.get("switched")) or ("zaag" in code_joined.lower())
-        dyn_kick_lbl = "ZAAG KICK" if is_switched else self.slot_labels["kick"]
-        # Deterministic Slot 2 PIANO substitution across BOTH Breakdown Vault & Pre-Drop Build 2 (ZERO slot jumping!)
-        dyn_bass_lbl = "PIANO" if ("piano" in live_layers and "bass" not in live_layers) else self.slot_labels["bass"]
+        is_switched = bool(code_event.get("switched")) or ("zaag" in code_joined.lower()) or ("gallop" in code_joined.lower())
+        sw_mod = str(((self.cfg.get("rack") or {}).get("kick") or {}).get("switch_module") or "").lower()
+        sw_kick_lbl = "HORDE KICK" if "gallop" in sw_mod else ("ZAAG KICK" if ("zaag" in sw_mod or not sw_mod) else sw_mod.replace("_", " ").upper()[:12])
+        dyn_kick_lbl = sw_kick_lbl if is_switched else self.slot_labels["kick"]
+        # Deterministic Slot 2 breakdown substitution (PIANO / KOPUZ) across Breakdown & Build 2 (ZERO slot jumping!)
+        if "piano" in live_layers and "bass" not in live_layers:
+            dyn_bass_lbl = "PIANO"
+        elif "kopuz" in live_layers and "bass" not in live_layers:
+            dyn_bass_lbl = "KOPUZ"
+        else:
+            dyn_bass_lbl = self.slot_labels["bass"]
         dyn_slot3_lbl = self.slot_labels["acid"]
 
-        seq_label = self._rack_seq_label(live_layers, is_fakeout, is_break=is_break, kick_label=dyn_kick_lbl)
+        if is_break and ("sweep_lpf" not in code_joined):
+            seq_label = "KOPUZ DRONE ENVELOPE (DRUMLESS)" if "kopuz" in code_joined else "AMBIENT PAD ENVELOPE (DRUMLESS)"
+        else:
+            seq_label = self._rack_seq_label(live_layers, is_fakeout, is_break=is_break, kick_label=dyn_kick_lbl)
         is_volt_theme = (self.accent[1] > 170 and self.accent[0] < 230)
         is_build_l = ("build" in lname or "surge" in lname) and (not is_drop)
         is_build2_l = is_build_l and ("2" in lname)
         is_long_overdrive = is_drop and is_switched and is_volt_theme
+        is_steppe_overdrive = is_drop and is_switched and (not is_volt_theme)
         volt_build_col = (255, 206, 56)
         volt_build_pad = (212, 162, 36)
-        # Thermal Palette Storytelling matching GLSL shader 1:1 (breaks 5-of-7 cyan monotony!):
-        #   - Pre-Drop Build 1: Warm Electric Amber (#FFCE38) foreshadowing Drop 1 Acid-Volt!
-        #   - Pre-Drop Build 2: Vivid Royal Violet-Magenta (#D476FF) foreshadowing Drop 2 Magenta Overload!
-        #   - Drop 1: Acid-Volt (#B8FF00)
-        #   - Drop 2 Zaag-Kick Climax: High-Voltage Plasma-Crimson (#FF2A76) + Electric Volt-Gold (#F2FF44)!
-        if is_build2_l:
+        # Thermal Palette Storytelling matching GLSL shader 1:1:
+        #   - 0x002 Acid-Volt: Build 1 Amber -> Build 2 Violet -> Drop 1 Acid-Volt -> Drop 2 Plasma-Crimson!
+        #   - 0x003 Steppe Gold: Intro/Build/Drop 1 Molten Gold -> Breakdown & Drop 2 Climax Electric Turkic Turquoise (#00E5D4)!
+        if is_build2_l and is_volt_theme:
             non_drop_col = (214, 118, 255)
             non_drop_pad = (158, 72, 212)
+        elif is_build2_l:
+            non_drop_col = (255, 168, 48)
+            non_drop_pad = (204, 122, 28)
         else:
             non_drop_col = (volt_build_col if is_build_l else self.secondary) if is_volt_theme else self.amber
             non_drop_pad = (volt_build_pad if is_build_l else (58, 178, 212)) if is_volt_theme else self.amber_pad
@@ -1020,6 +1032,11 @@ class LiveCodeHUD:
             theme_col = (255, 42, 118)
             theme_txt = (242, 255, 68)
             pad_inactive_col = (214, 48, 108)
+        elif is_steppe_overdrive:
+            # Sync Long Drop 2 Climax HUD directly to Electric Turkic Turquoise (#00E5D4) matching short_04_climax & 3D scene!
+            theme_col = self.secondary
+            theme_txt = self.secondary
+            pad_inactive_col = (18, 168, 158)
         else:
             theme_col = self.ice_cyan if is_break else (self.accent if is_drop else non_drop_col)
             theme_txt = self.ice_cyan if is_break else (self.accent_text if is_drop else non_drop_col)
@@ -1046,10 +1063,10 @@ class LiveCodeHUD:
             d.text((pad + 20, pad + 15), b_txt, font=self.f_brand, fill=(*theme_txt, 255))
             d.text((pad + 20, pad + 48), title, font=f_title, fill=self.white)
 
-            # Bottom-Left Code Console Card
+            # Bottom-Left Code Console Card (enlarged 42px top header bar for crisp mobile-landscape readability!)
             d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=12, fill=self.panel_bg, outline=(*theme_col, 238), width=2)
-            d.rounded_rectangle([bx + 2, by + 2, bx + bw - 2, by + 38], radius=10, fill=(13, 16, 26, 248))
-            d.line([(bx + 2, by + 38), (bx + bw - 2, by + 38)], fill=(*theme_col, 145), width=1)
+            d.rounded_rectangle([bx + 2, by + 2, bx + bw - 2, by + 42], radius=10, fill=(13, 16, 26, 248))
+            d.line([(bx + 2, by + 42), (bx + bw - 2, by + 42)], fill=(*theme_col, 145), width=1)
 
             # Enlarged 24px live Python code spanning full console width (1030px -> >= 18px cap-height!)
             code_max_w = bw - 48
@@ -1126,26 +1143,39 @@ class LiveCodeHUD:
         draw.rounded_rectangle([bx + bw - ev_w - 14, by + 7, bx + bw - 14, by + 31], radius=5, fill=ev_bg, outline=(*theme_col, 210), width=1)
         draw.text((bx + bw - ev_w - 6, by + 10), ev_pill, font=f_ev, fill=ev_fg)
 
-        # Truthful v6 Rack Kernel Header cleanly bounded left of LIVE EXEC badge (ZERO overlap!)
+        # Truthful v6 Rack Kernel Header cleanly bounded left of LIVE EXEC badge (1:1 parity with executed REPL lines!)
         is_intro = (not is_drop) and (not is_break) and (not is_build_l) and (not is_outro)
+        has_sweep_call = ("sweep_lpf" in code_joined)
         if is_fakeout:
             filt_info = "mode=CUTOUT_MUTE  kick=0  bass=0"
-        elif is_outro:
+        elif is_outro and has_sweep_call:
             filt_info = f"mode=DJ_OUTRO_SWEEP  fc={int(round(disp_cut))}Hz"
-        elif is_intro:
-            filt_info = f"mode=RAW_INTRO_SWEEP  fc={int(round(disp_cut))}Hz"
+        elif is_outro:
+            filt_info = "mode=DJ_OUTRO_FADE  48kHz"
+        elif is_intro and has_sweep_call:
+            filt_info = f"mode=INTRO_SWEEP  fc={int(round(disp_cut))}Hz"
         elif "gated_zaag" in code_joined or "zaag" in code_joined:
             filt_info = "kick=GATED_ZAAG  anthem_oct=+1"
-        elif is_build_l:
+        elif "steppe_gallop" in code_joined:
+            filt_info = "kick=HORDE_GALLOP  kobyz_oct=+1"
+        elif has_sweep_call:
             filt_info = f"mode=SWEEP_LPF  fc={int(round(disp_cut))}Hz"
+        elif is_break and "kopuz" in code_joined:
+            filt_info = "mode=KOPUZ_VAULT  drone=49Hz"
         elif is_break:
-            filt_info = f"mode=BREAKDOWN  fc={int(round(disp_cut))}Hz"
+            filt_info = "mode=BREAKDOWN_VAULT  48kHz"
+        elif "dombra_pluck" in code_joined:
+            filt_info = "mode=KARPLUS_DOMBRA  drone=D3"
+        elif "kobyz_sybyzgy" in code_joined:
+            kv = int(((self.cfg.get("rack") or {}).get("kobyz") or {}).get("voices", 7))
+            filt_info = f"mode=KOBYZ_ANTHEM  voices={kv}"
         else:
-            filt_info = f"mode=SWEEP_LPF  fc={int(round(disp_cut))}Hz"
+            filt_info = "mode=RACK_MIX  48kHz"
         tid_slug = f"{str(self.cfg.get('track_id', '0x002')).lower()}_{str(self.cfg.get('title', 'brute_force')).lower().replace(' ', '_')}"
-        hdr_txt = f"tracks/track_{tid_slug}.py  # {filt_info}  -> lim(-1.2dBTP)"
-        f_hdr = self._fit_font(hdr_txt, 20, bw - ev_w - 46, self.mono_list)
-        draw.text((bx + 18, by + 9), hdr_txt, font=f_hdr, fill=(224, 234, 250, 255))
+        ceil_db = float((self.cfg.get("mastering") or {}).get("ceiling_dbtp", -1.2))
+        hdr_txt = f"tracks/track_{tid_slug}.py  # {filt_info}  ceil={ceil_db:.1f}dBTP"
+        f_hdr = self._fit_font(hdr_txt, 21, bw - ev_w - 50, self.mono_list)
+        draw.text((bx + 18, by + 9), hdr_txt, font=f_hdr, fill=(230, 240, 255, 255))
 
         # Top-Right Tabular Telemetry Pill (tight 508px width kills empty middle gap while preserving crisp tabular padding!)
         bpm = int(self.cfg.get("bpm", 152))
@@ -1225,10 +1255,10 @@ class LiveCodeHUD:
 
         # 2x2 Strictly Layer-Gated Dynamic Rack Meters (100% ZERO fake-meter leakage when any rack module is absent!)
         layers_set = {str(x).lower() for x in live_layers}
-        k_act = (not is_fakeout) and any(x in layers_set for x in ("kick", "raw_kick", "zaag_kick", "gated_zaag_kick"))
-        b_act = (not is_fakeout) and any(x in layers_set for x in ("bass", "piano", "break"))
-        a_act = any(x in layers_set for x in ("screech", "acid", "hook"))
-        l_act = any(x in layers_set for x in ("anthem", "lead", "supersaw"))
+        k_act = (not is_fakeout) and any(x in layers_set for x in ("kick", "raw_kick", "zaag_kick", "gated_zaag_kick", "steppe_war_kick", "steppe_gallop_kick"))
+        b_act = (not is_fakeout) and any(x in layers_set for x in ("bass", "piano", "kopuz", "break"))
+        a_act = any(x in layers_set for x in ("screech", "dombra", "acid", "hook"))
+        l_act = any(x in layers_set for x in ("anthem", "kobyz", "lead", "supersaw"))
         meter_specs = [
             (dyn_kick_lbl, levels["kick"] if k_act else 0.0),
             (dyn_bass_lbl, levels["bass"] if b_act else 0.0),
@@ -1303,7 +1333,9 @@ class LiveCodeHUD:
         # Dynamic non-redundant headlines + compact stage badges (ZERO duplicate phrases!)
         is_short_climax = (is_drop or "LAYER_04" in sec_up) and (t_sec >= float(self.short_climax_sec)) and bool(self.cfg.get("short_climax_title"))
         is_layer1 = (not is_drop) and (not is_build) and ("LAYER_01" in sec_up)
-        dyn_skick = "ZAAG KICK" if is_short_climax else self.slot_labels["kick"]
+        sw_mod_s = str(((self.cfg.get("rack") or {}).get("kick") or {}).get("switch_module") or "").lower()
+        sw_skick_lbl = "HORDE KICK" if "gallop" in sw_mod_s else ("ZAAG KICK" if ("zaag" in sw_mod_s or not sw_mod_s) else sw_mod_s.replace("_", " ").upper()[:12])
+        dyn_skick = sw_skick_lbl if is_short_climax else self.slot_labels["kick"]
         n_stages = 5 if bool(self.cfg.get("short_climax_title")) else max(4, len(self.sections))
         if is_short_climax:
             hook_txt = str(self.cfg.get("short_climax_title"))
@@ -1324,21 +1356,22 @@ class LiveCodeHUD:
         raw_lines = code_event.get("code_block") or [code_event.get("code_line", "drop()")]
         dsp_note = str(code_event.get("dsp_note") or "").strip()
         hook_lines = [hl.strip() for hl in str(hook_txt).split("\n") if hl.strip()]
-        # +10px vertical breathing margin between headline dark scrim & code card top border (`cy = hl_box_top + hl_box_h + 20`)!
-        hl_box_top = top_y + 64
-        hl_box_h = 104
-        cy = hl_box_top + hl_box_h + 20
-        # Expanded Short console (ch=372) holding 3-line REPL + 1-line `# DSP` explanation strip + 16-step SEQ + 60px 16-bar FFT!
-        ch = 372
+        # Generous breathing room below top progress bar + +10px bottom headline padding inside dark card!
+        hl_box_top = top_y + 62
+        hl_box_h = 114
+        cy = hl_box_top + hl_box_h + 12
+        ch = 342
 
         is_volt_accent = (self.accent[1] > 170 and self.accent[0] < 230)
-        s_build_col = (255, 206, 56) if is_volt_accent else self.amber
-        s_build_pad = (212, 162, 36) if is_volt_accent else self.amber_pad
-        # Cohesive High-Voltage Plasma-Crimson (#FF2A76) + Electric Volt-Gold (#F2FF44) Overdrive matching Long Drop 2 BAR 81+!
-        climax_col = (255, 42, 118) if is_volt_accent else self.accent
-        theme_col = climax_col if is_short_climax else (self.accent if is_drop else (s_build_col if is_build else self.ice_cyan))
-        theme_txt = (242, 255, 68) if (is_short_climax and is_volt_accent) else (self.accent_text if is_drop else (s_build_col if is_build else self.ice_cyan))
-        pad_inactive_col = (214, 48, 108) if (is_short_climax and is_volt_accent) else (self.crimson_pad if is_drop else (s_build_pad if is_build else (68, 178, 205)))
+        s_build_col = (255, 206, 56) if is_volt_accent else (255, 178, 42)
+        s_build_pad = (212, 162, 36) if is_volt_accent else (206, 134, 26)
+        s_l1_col = self.ice_cyan if is_volt_accent else (255, 196, 66)
+        s_l1_pad = (68, 178, 205) if is_volt_accent else (210, 148, 34)
+        # Cohesive Climax palette: Plasma-Crimson on Acid-Volt (`0x002`), Electric Turquoise on Golden Steppe (`0x003`)!
+        climax_col = (255, 42, 118) if is_volt_accent else self.secondary
+        theme_col = climax_col if is_short_climax else (self.accent if is_drop else (s_build_col if is_build else s_l1_col))
+        theme_txt = (242, 255, 68) if (is_short_climax and is_volt_accent) else (self.secondary if is_short_climax else (self.accent_text if is_drop else (s_build_col if is_build else s_l1_col)))
+        pad_inactive_col = (214, 48, 108) if (is_short_climax and is_volt_accent) else (self.secondary if is_short_climax else (self.crimson_pad if is_drop else (s_build_pad if is_build else s_l1_pad)))
 
         cache_key = ("short_v2", sec_name_raw, hook_txt, layer_pill, tuple(raw_lines), tuple(live_layers), is_drop, is_build, is_short_climax, is_layer1)
 
@@ -1354,14 +1387,15 @@ class LiveCodeHUD:
             d.rounded_rectangle([pad_x, top_y, pad_x + b_w, top_y + pill_h], radius=8, fill=(7, 8, 13, 185 if is_layer1 else 214), outline=(*theme_col, 155 if is_layer1 else 210), width=2)
             d.text((pad_x + 11, top_y + (6 if is_layer1 else 7)), brand_txt, font=f_brand_s, fill=(*theme_txt, 215 if is_layer1 else 255))
 
-            drop_hl_col = (242, 255, 68, 255) if (is_short_climax and is_volt_accent) else ((*self.accent_text, 255) if is_volt_accent else (255, 198, 72, 255))
-            build_hl_col = (255, 206, 56, 255) if is_volt_accent else (255, 174, 52, 255)
-            accent_hl = drop_hl_col if is_drop else (build_hl_col if is_build else (112, 238, 255, 255))
+            drop_hl_col = (242, 255, 68, 255) if (is_short_climax and is_volt_accent) else ((*self.secondary, 255) if is_short_climax else ((*self.accent_text, 255) if is_volt_accent else (255, 198, 72, 255)))
+            build_hl_col = (255, 206, 56, 255) if is_volt_accent else (255, 178, 48, 255)
+            l1_hl_col = (112, 238, 255, 255) if is_volt_accent else (255, 202, 78, 255)
+            accent_hl = drop_hl_col if is_drop else (build_hl_col if is_build else l1_hl_col)
             # Borderless obsidian gradient scrim behind hook headline (eliminates 4-box neon wireframe clutter & empty right voids!)
             d.rounded_rectangle([pad_x, hl_box_top, pad_x + panel_w, hl_box_top + hl_box_h], radius=12, fill=(4, 6, 12, 168))
             if len(hook_lines) >= 2:
                 longest_hl = max(hook_lines[:2], key=len)
-                f_h2 = self._fit_font(longest_hl, 52, panel_w - 32, self.disp_list)
+                f_h2 = self._fit_font(longest_hl, 50, panel_w - 56, self.disp_list)
                 bb0 = d.textbbox((0, 0), hook_lines[0], font=f_h2)
                 bb1 = d.textbbox((0, 0), hook_lines[1], font=f_h2)
                 w0 = bb0[2] - bb0[0]
@@ -1387,6 +1421,10 @@ class LiveCodeHUD:
             if is_short_climax and is_volt_accent:
                 hdr_bg = (52, 10, 30, 250)
                 hdr_fg = (242, 255, 68, 255)
+            elif is_short_climax and (not is_volt_accent):
+                # Unified Electric Turquoise header matching STAGE 5/5 cyan climax theme!
+                hdr_bg = (8, 30, 38, 250)
+                hdr_fg = (128, 252, 246, 255)
             else:
                 drop_hdr_bg = (max(14, int(self.accent[0] * 0.24)), max(16, int(self.accent[1] * 0.24)), max(14, int(self.accent[2] * 0.24)), 244)
                 drop_hdr_fg = (*self.accent_text, 255) if is_volt_accent else (255, 214, 196, 255)
@@ -1419,13 +1457,13 @@ class LiveCodeHUD:
             bar_bot_y = y_code_start + (n_f_s - 1) * y_code_step + 24
             d.rectangle([pad_x + 10, y_code_start, pad_x + 14, bar_bot_y], fill=(*theme_col, 235))
 
-            # Compact 1-line `# DSP` proof comment under Short REPL (self-documents `tail_k`, `tok_k`, `sub_z`, `saw_z`, `gate_z`!)
+            # Crisp mobile-readable `# DSP` comment strip under Short REPL (enlarged 20px, bright #E2E8F0 contrast!)
             if dsp_note:
                 snote_txt = f"# {dsp_note}"
-                f_snote = self._fit_font(snote_txt, 17, panel_w - 46, self.mono_list)
-                d.rounded_rectangle([pad_x + 16, cy + 162, pad_x + panel_w - 16, cy + 190], radius=5, fill=(14, 22, 36, 212))
-                d.rectangle([pad_x + 16, cy + 164, pad_x + 20, cy + 188], fill=(*theme_col, 240))
-                d.text((pad_x + 28, cy + 167), snote_txt, font=f_snote, fill=(198, 244, 255, 255))
+                f_snote = self._fit_font(snote_txt, 20, panel_w - 44, self.mono_list)
+                d.rounded_rectangle([pad_x + 16, cy + 160, pad_x + panel_w - 16, cy + 190], radius=5, fill=(14, 22, 36, 222))
+                d.rectangle([pad_x + 16, cy + 162, pad_x + 20, cy + 188], fill=(*theme_col, 245))
+                d.text((pad_x + 28, cy + 164), snote_txt, font=f_snote, fill=(226, 232, 240, 255))
 
             self._cached_static_img = base
             self._cache_key = cache_key
@@ -1441,20 +1479,27 @@ class LiveCodeHUD:
             s_a = float(np.clip(1.0 - s_eval_age / 1.25, 0.0, 1.0))
             draw.rectangle([pad_x + 9, cy + 52, pad_x + 15, cy + 148], fill=(255, 255, 255, int(230 * s_a)))
 
-        # Balanced Top-Right DSP Pill across ALL 5 Short Stages (slimmed in Stage 1 for instant 0.8s scroll-stop scanability!)
+        # Balanced Top-Right DSP Pill across ALL 5 Short Stages (100% dynamic key/scale & genre module labels!)
         scode_joined = " ".join(raw_lines)
+        scale_disp = str(self.cfg.get("scale", "harmonic_minor")).replace("harmonic_minor", "HARM MINOR").replace("_", " ").upper()
+        key_short = f"{str(self.cfg.get('key', 'E')).upper()} {scale_disp}"
+        sw_badge = "HORDE SWITCH" if "gallop" in sw_mod_s else "ZAAG SWITCH"
         if is_layer1:
-            stat_txt = f"{bpm} BPM · E HARM MINOR"
-        elif is_short_climax or "zaag" in scode_joined:
-            stat_txt = f"ZAAG SWITCH · {bpm} BPM"
+            stat_txt = f"{bpm} BPM · {key_short}"
+        elif is_short_climax or "zaag" in scode_joined or "gallop" in scode_joined:
+            stat_txt = f"{sw_badge} · {bpm} BPM"
         elif is_build:
             stat_txt = f"LPF {int(round(disp_cut))}Hz · {bpm} BPM"
         elif "supersaw" in scode_joined:
             stat_txt = f"9x SUPERSAW · {bpm} BPM"
+        elif "kobyz" in scode_joined:
+            stat_txt = f"KOBYZ + DOMBRA · {bpm} BPM"
+        elif "dombra" in scode_joined:
+            stat_txt = f"DOMBRA {int(round(disp_cut))}Hz"
         elif "screech" in scode_joined:
             stat_txt = f"SCREECH {int(round(disp_cut))}Hz"
         else:
-            stat_txt = f"{key_str} · 48kHz"
+            stat_txt = f"{key_short} · 48kHz"
         f_stat = _load_font(self.fonts_dir, self.mono_list, 18 if is_layer1 else 20)
         s_w = int(draw.textlength(stat_txt, font=f_stat)) + 22
         sx_stat = pad_x + panel_w - s_w
@@ -1464,13 +1509,13 @@ class LiveCodeHUD:
         draw.rounded_rectangle([sx_stat, top_y, sx_stat + s_w, top_y + s_pill_h], radius=8, fill=(7, 8, 13, 185 if is_layer1 else 214), outline=st_outline, width=2)
         draw.text((sx_stat + 11, top_y + (6 if is_layer1 else 8)), stat_txt, font=f_stat, fill=st_fill)
 
-        # Sequencer Label (+3px enlarged mobile legibility!) + 16-Step Bar (14px clean gap below # DSP comment strip!)
+        # Sequencer Label & 16-Step Bar (compact vertical fit inside ch=354)
         s_seq_lbl = self._rack_seq_label(live_layers, is_fakeout=False, kick_label=dyn_skick)
-        y_seq_lbl = cy + 202
+        y_seq_lbl = cy + 196
         f_sseq = _load_font(self.fonts_dir, self.mono_list, 22)
         draw.text((pad_x + 20, y_seq_lbl), s_seq_lbl, font=f_sseq, fill=(224, 232, 248, 255))
 
-        sx, sy = pad_x + 20, y_seq_lbl + 34
+        sx, sy = pad_x + 20, y_seq_lbl + 32
         cell_w = (panel_w - 40 - 15 * 5) // 16
         show_short_seq = (s_seq_lbl != "FILTER MODULATION (DRUMLESS)")
         for s in range(16):
@@ -1483,21 +1528,26 @@ class LiveCodeHUD:
                 fill = (*pad_inactive_col, 238)
             else:
                 fill = (42, 49, 66, 228)
-            draw.rounded_rectangle([cx, sy, cx + cell_w, sy + 24], radius=4, fill=fill, outline=(255, 255, 255, 255) if (is_ph and has_t) else None, width=3 if (is_ph and has_t) else 0)
+            draw.rounded_rectangle([cx, sy, cx + cell_w, sy + 22], radius=4, fill=fill, outline=(255, 255, 255, 255) if (is_ph and has_t) else None, width=3 if (is_ph and has_t) else 0)
             if is_ph and not has_t:
-                draw.rounded_rectangle([cx + 1, sy + 1, cx + cell_w - 1, sy + 23], radius=3, outline=(246, 250, 255, 255), width=3)
+                draw.rounded_rectangle([cx + 1, sy + 1, cx + cell_w - 1, sy + 21], radius=3, outline=(246, 250, 255, 255), width=3)
 
-        # Punchy 60px 16-Bar Log-FFT Strip (mobile-bold bar height & width!)
+        # Punchy 56px 16-Bar Log-FFT Strip (+3 dB/oct visual tilt so high-frequency bands stay energetic in Overdrive Climax!)
         inner_x = pad_x + 20
         inner_w = panel_w - 40
-        osc_h = 60
-        scope_y = sy + 34
+        osc_h = 56
+        scope_y = sy + 30
         draw.rounded_rectangle([inner_x, scope_y, inner_x + inner_w, scope_y + osc_h], radius=6, fill=(11, 13, 22, 242), outline=(86, 98, 130, 235), width=1)
-        self._draw_fft_mini(draw, inner_x + 12, scope_y + 6, inner_w - 24, osc_h - 12, fft_bands, theme_col, boost=True, n_bars=16)
+        fft_short = fft_bands
+        if fft_bands is not None and len(fft_bands) >= 16:
+            tilt_w = np.linspace(0.76, 1.85, len(fft_bands), dtype=np.float32)
+            fft_short = np.clip(np.asarray(fft_bands, dtype=np.float32) * tilt_w, 0.0, 1.0)
+        self._draw_fft_mini(draw, inner_x + 12, scope_y + 6, inner_w - 24, osc_h - 12, fft_short, theme_col, boost=True, n_bars=16)
 
-        # Center bottom countdown/CTA pill on screen center x=540 (clamped <= x=900 -> ~26% right clear & dead-center on 3D tunnel rail!)
-        axis_cx = self.w // 2
+        # Align bottom countdown/CTA pill cleanly with the upper HUD safe-zone centerline!
+        axis_cx = (self.w // 2) if is_volt_accent else (pad_x + panel_w // 2)
         safe_right_x = pad_x + panel_w
+        cd_y_slot = 1292 if not is_volt_accent else 1248
         if (not is_drop) and rem > 0.05:
             cd_txt = f">>> DROP IN {rem:.1f}s"
             f_cd = self._fit_font(cd_txt, 44, panel_w - 60, self.mono_list)
@@ -1505,13 +1555,13 @@ class LiveCodeHUD:
             cd_box_w = cd_w + 52
             cd_box_x = min(safe_right_x - cd_box_w, max(pad_x, axis_cx - cd_box_w // 2))
             cd_x = cd_box_x + 26
-            cd_y = 1248
+            cd_y = cd_y_slot
             if is_build and is_volt_accent:
                 cd_out = s_build_col
                 cd_fg = (190, 255, 236, 255)
-            elif rem <= 2.2:
-                cd_out = self.accent if is_volt_accent else (255, 72, 42)
-                cd_fg = (210, 255, 130, 255) if is_volt_accent else (255, 220, 120, 255)
+            elif rem <= 2.2 or not is_volt_accent:
+                cd_out = theme_col
+                cd_fg = (210, 255, 130, 255) if is_volt_accent else (255, 224, 128, 255)
             else:
                 cd_out = (112, 238, 255)
                 cd_fg = (186, 246, 255, 255)
@@ -1526,13 +1576,14 @@ class LiveCodeHUD:
             sw_w = int(draw.textlength(sw_txt, font=f_sw))
             sw_box_w = sw_w + 48
             sw_box_x = min(safe_right_x - sw_box_w, max(pad_x, axis_cx - sw_box_w // 2))
-            sw_y = 1248
+            sw_y = cd_y_slot
             draw.rounded_rectangle([sw_box_x - 22, sw_y - 16, sw_box_x + sw_box_w + 22, sw_y + 68], radius=22, fill=(3, 5, 10, 205))
             draw.rounded_rectangle([sw_box_x - 12, sw_y - 10, sw_box_x + sw_box_w + 12, sw_y + 62], radius=16, fill=(4, 5, 10, 242))
             draw.rounded_rectangle([sw_box_x, sw_y, sw_box_x + sw_box_w, sw_y + 52], radius=11, fill=(10, 14, 22, 252), outline=(*self.accent, 255), width=3)
-            draw.text((sw_box_x + 24, sw_y + 8), sw_txt, font=f_sw, fill=(216, 255, 124, 255))
+            sw_fg_col = (216, 255, 124, 255) if is_volt_accent else (255, 224, 128, 255)
+            draw.text((sw_box_x + 24, sw_y + 8), sw_txt, font=f_sw, fill=sw_fg_col)
 
-        # Post-Climax Exit CTA Pill centered cleanly on x=540 (clamped <= x=900, truthful 4-bar DSP core disclosure!)
+        # Post-Climax Exit CTA Pill (left-aligned for YT Shorts pointing directly at bottom-left Related Video tap zone, safely <75% H!)
         cta_ready_t = (float(self.short_climax_sec) + 1.0) if bool(self.cfg.get("short_climax_title")) else (float(self.short_drop_sec) + 2.0)
         if is_drop and not is_build and t_sec >= cta_ready_t:
             plat = str(self.cfg.get("short_platform", "yt_shorts")).lower()
@@ -1541,8 +1592,8 @@ class LiveCodeHUD:
             f_cta = self._fit_font(cta, 26, panel_w - 86, self.mono_list)
             arrow_sp = 36 if is_yt_cta else 0
             cw = min(panel_w - 24, int(draw.textlength(cta, font=f_cta)) + 54 + arrow_sp)
-            cx_cta = min(safe_right_x - cw, max(pad_x, axis_cx - cw // 2))
-            cta_y = 1248
+            cx_cta = pad_x if (is_yt_cta and not is_volt_accent) else min(safe_right_x - cw, max(pad_x, axis_cx - cw // 2))
+            cta_y = 1332 if (is_yt_cta and not is_volt_accent) else cd_y_slot
             cta_pulse = 0.5 + 0.5 * math.sin(t_sec * 4.0 * math.pi)
             if is_short_climax and is_volt_accent:
                 cta_bg = (255, int(224 + 16 * cta_pulse), int(12 + 24 * cta_pulse), 252)

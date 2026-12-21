@@ -141,12 +141,12 @@ def _render_rack_sequence(
             for kt in out.kick_triggers:
                 kick_triggers.append(s0 + int(kt))
             if out.step_mask is not None:
-                # Never let offbeat reverse_bass `(2,6,10,14)` overwrite syncopated SCREECH / ANTHEM sequencer patterns!
-                has_mel_seq = any(x in sec.active_slots for x in ("screech", "anthem", "hook"))
+                # Never let offbeat bass overwrite syncopated hook/anthem sequencer patterns!
+                has_mel_seq = any(x in sec.active_slots for x in ("screech", "anthem", "hook", "dombra", "kobyz"))
                 skip_seq = (
                     (slot == "bass" and has_mel_seq)
                     or (slot == "drums" and sec.is_drop)
-                    or (slot == "piano" and sec.is_build)
+                    or (slot in ("piano", "kopuz", "break") and sec.is_build)
                 )
                 if not skip_seq:
                     nb = min(sec.n_bars, out.step_mask.shape[0], total_bars - sec.start_bar)
@@ -195,16 +195,17 @@ def _render_rack_sequence(
         return arr if arr is not None else z
 
     # Deterministic 4-slot telemetry routing (ZERO fake-meter bleed!):
-    #   - Slot 2 (`bass` / `PIANO`): routes `piano` ONLY when `piano` is active & `bass` is absent (both Breakdown & Build 2!).
-    #   - Slot 3 (`screech`): strictly `screech` ONLY (reads 0.0 during Breakdown — NEVER bleeds piano into SCREECH or REV-BASS!).
+    #   - Slot 2 (`bass` / `PIANO` / `KOPUZ`): routes break slot ONLY when active & `bass` is absent (both Breakdown & Build 2!).
+    #   - Slot 3 (`screech` / `dombra`): strictly slot 3 ONLY (reads 0.0 during Breakdown — NEVER bleeds break slot!).
     slot3_sig = _get_post(t_slots[2]).copy()
     bass_sig = _get_post(t_slots[1]).copy()
-    if "piano" in post_slots:
+    brk_slot_name = next((s for s, r in slot_roles.items() if r == "break" and s in post_slots), "piano" if "piano" in post_slots else None)
+    if brk_slot_name and brk_slot_name in post_slots:
         for sec in sec_ctxs:
-            if "piano" in sec.active_slots and t_slots[1] not in sec.active_slots:
+            if brk_slot_name in sec.active_slots and t_slots[1] not in sec.active_slots:
                 s0_p, s1_p = sec.start_sample, min(len(bass_sig), sec.end_sample)
                 if s1_p > s0_p:
-                    bass_sig[s0_p:s1_p] += _get_post("piano")[s0_p:s1_p]
+                    bass_sig[s0_p:s1_p] += _get_post(brk_slot_name)[s0_p:s1_p]
 
     stems_for_tel = {
         "kick": _get_post(t_slots[0]),
@@ -302,7 +303,9 @@ def render_rack_track(
     )
 
     chapters_path = out_dir / "chapters.txt"
-    chapters_path.write_text(format_chapters_from_timeline(long_secs, float(cfg["bpm"])), encoding="utf-8")
+    sw_m = str(((cfg.get("rack") or {}).get("kick") or {}).get("switch_module") or "").lower()
+    sw_chap_lbl = str(cfg.get("climax_chapter_label") or ("Horde Gallop Climax" if "gallop" in sw_m else "Zaag-Kick Climax"))
+    chapters_path.write_text(format_chapters_from_timeline(long_secs, float(cfg["bpm"]), kick_switch_label=sw_chap_lbl), encoding="utf-8")
 
     # Export PEP 562 lazy standalone script immediately
     snippet_src = export_rack_standalone_script(cfg)
