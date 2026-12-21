@@ -556,6 +556,32 @@ def main(argv=None) -> int:
             dry_run=args.dry_run,
             on_log=lambda m: console.print(f"[cyan][YT-API][/cyan] {m}"),
         )
+        if not args.dry_run:
+            track_id = res.get("track_id")
+            if track_id:
+                db = CatalogDB(root / "catalog.sqlite")
+                if db.get_track(track_id):
+                    pub_status = "scheduled" if args.publish_at else ("published" if args.privacy == "public" else args.privacy)
+                    if args.mode in ("long", "both") and "long" in res:
+                        db.log_publish(
+                            track_id=track_id,
+                            platform="youtube",
+                            fmt="long_16x9",
+                            url=res["long"].get("watch_url", ""),
+                            status=pub_status,
+                            notes=f"video_id={res['long'].get('video_id', '')}",
+                            scheduled_at=args.publish_at,
+                        )
+                    if args.mode in ("short", "both") and "short" in res:
+                        db.log_publish(
+                            track_id=track_id,
+                            platform="youtube",
+                            fmt="short_9x16",
+                            url=res["short"].get("shorts_url", ""),
+                            status=pub_status,
+                            notes=f"video_id={res['short'].get('video_id', '')}",
+                            scheduled_at=args.publish_at,
+                        )
         console.print_json(data=res)
         return 0
     if args.cmd == "cleanup":

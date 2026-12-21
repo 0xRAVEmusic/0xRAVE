@@ -127,6 +127,7 @@ PUBLISHED_RELEASES = {
     1: ("NEON PROTOCOL", "https://www.youtube.com/watch?v=exlskznMCQU"),
     2: ("BRUTE FORCE", "https://www.youtube.com/watch?v=nK0H6Jxu3Ww"),
     3: ("TURAN PULSE", "https://www.youtube.com/watch?v=Ys5DxD5PQ1E"),
+    4: ("BOOST CUT", "https://www.youtube.com/watch?v=gBmcriLI07g"),
 }
 
 

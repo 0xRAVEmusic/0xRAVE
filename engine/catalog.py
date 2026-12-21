@@ -201,13 +201,45 @@ class CatalogDB:
                     ),
                 )
 
-    def log_publish(self, track_id: str, platform: str, fmt: str, url: str = "", status: str = "published", notes: str = "") -> None:
+    def log_publish(
+        self,
+        track_id: str,
+        platform: str,
+        fmt: str,
+        url: str = "",
+        status: str = "published",
+        notes: str = "",
+        scheduled_at: Optional[str] = None,
+        update_track_status: bool = True,
+    ) -> None:
         now = datetime.now(timezone.utc).isoformat()
+        ts = scheduled_at or now
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO publish_log (track_id, platform, format, scheduled_at, published_url, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (track_id, platform, fmt, now, url, status, notes),
+                (track_id, platform, fmt, ts, url, status, notes),
             )
+            if update_track_status and status in ("published", "scheduled", "unlisted"):
+                row = conn.execute("SELECT status FROM tracks WHERE track_id = ?", (track_id,)).fetchone()
+                if row is not None:
+                    cur = row["status"]
+                    # Never downgrade an already published track to scheduled/unlisted
+                    if cur != "published" or status == "published":
+                        conn.execute(
+                            "UPDATE tracks SET status = ?, updated_at = ? WHERE track_id = ?",
+                            (status, now, track_id),
+                        )
+
+    def list_publish_log(self, track_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            if track_id:
+                rows = conn.execute(
+                    "SELECT * FROM publish_log WHERE track_id = ? ORDER BY id ASC",
+                    (track_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM publish_log ORDER BY id ASC").fetchall()
+            return [dict(r) for r in rows]
 
     def list_tracks(self, order_by: str = "track_id ASC") -> List[Dict[str, Any]]:
         allowed = {"track_id ASC", "created_at DESC", "updated_at DESC"}

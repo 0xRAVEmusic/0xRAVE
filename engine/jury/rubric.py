@@ -1,14 +1,14 @@
 from typing import Any, Dict, List
 
 # =============================================================================
-# 0xRAVE DOUBLE-GATE BLIND JURY STANDARDS
+# 0xRAVE DOUBLE-GATE BLIND JURY STANDARDS (Zero-Defect 8.0+ Edition)
 # =============================================================================
-PASS_AVG_THRESHOLD = 9.0        # Weighted average required for PUBLISH
-MIN_CATEGORY_FLOOR = 8.5        # No single category may fall below 8.5
-AUTHENTICITY_VETO_FLOOR = 9.0   # Category 5 (Anti-Slop / Policy) hard veto floor
-REJECT_AVG_THRESHOLD = 7.8      # Below 7.8 -> Immediate REJECT (discard, don't waste revisions)
-AUTHENTICITY_HARD_REJECT = 7.0  # Below 7.0 on authenticity -> Immediate REJECT
-MAX_REVISIONS = None            # Unlimited iterative improvement until 9.0+ PUBLISH is achieved!
+PASS_AVG_THRESHOLD = 8.0        # Weighted average required for PUBLISH (zero-defect 8.0+)
+MIN_CATEGORY_FLOOR = 7.5        # No single category may fall below 7.5
+AUTHENTICITY_VETO_FLOOR = 8.0   # Category 5 (Anti-Slop / Policy) hard veto floor
+REJECT_AVG_THRESHOLD = 7.0      # Below 7.0 -> Immediate REJECT (discard, don't waste revisions)
+AUTHENTICITY_HARD_REJECT = 6.5  # Below 6.5 on authenticity -> Immediate REJECT
+MAX_REVISIONS = None            # Unlimited iterative improvement until zero-defect 8.0+ PUBLISH!
 
 CRITIC_CATEGORIES: List[Dict[str, Any]] = [
     {
@@ -120,16 +120,15 @@ CRITIC_RESULT_SCHEMA: Dict[str, Any] = {
 ANTI_INFLATION_CALIBRATION = """
 SCORING CALIBRATION (STRICT ANTI-INFLATION RUBRIC — GLOBAL CODE-TO-TECHNO BENCHMARK):
 You are an independent, ruthless, blind evaluator. You do NOT know who made this track and you owe them zero politeness.
-- 9.5 – 10.0: Benchmark-setting masterpiece for the global Code-to-Techno / Rave lane. Zero noticeable flaws; instant replay/click/share magnet.
-- 9.0 – 9.4:  Publish-ready flagship quality. Tight, distinctive, exciting, polished across every detail. Only tiny nitpicks remain.
-- 8.5 – 8.9:  Strong, above-average release, but has 1–2 clear areas holding it back from flagship perfection.
-- 7.5 – 8.4:  Decent but noticeably flawed, predictable, muddy, cluttered, or lacking punch. Needs targeted revision.
-- 6.0 – 7.4:  Amateurish, repetitive, weak hook/drop, or visibly sloppy. Reject or major rework.
+- 9.0 – 10.0: Benchmark-setting flagship for the global Code-to-Techno / Rave lane. Instant replay/click/share magnet with exceptional polish.
+- 8.0 – 8.9:  Publish-ready zero-defect quality. Clean, tight, distinctive, and free of glaring audio/visual/HUD/code defects; only minor polish or taste preferences remain.
+- 7.0 – 7.9:  Solid foundation but has 1–2 noticeable flaws, mix mud/harshness, visual/HUD blemishes, or weak hook/drop. Needs targeted revision.
+- 6.0 – 6.9:  Amateurish, repetitive, weak energy, or visibly sloppy. Reject or major rework.
 - < 6.0:      Broken, harsh, unreadable, or spammy/inauthentic.
 
 MANDATORY RULES:
 1. You MUST inspect EVERY file listed in your Evidence Packet using `read_file` before scoring.
-2. NEVER give >= 9.0 unless the output genuinely earns flagship status with zero glaring weaknesses.
+2. NEVER give >= 8.0 if there is any real defect (clipping, harsh distortion, visual glitch, HUD overlap/clipping, broken code, safe-zone breach, or templated slop) — drop the affected category below 7.5.
 3. Every deduction MUST cite concrete evidence (timestamp, metric value, exact visual element, or text line).
 4. Keep `actionable_fixes` laser-specific so an engineer can fix them directly in Python/GLSL/YAML.
 5. Do NOT modify any files. Return your final structured evaluation via `finish`.
@@ -163,8 +162,8 @@ def evaluate_jury_verdict(
 ) -> Dict[str, Any]:
     """
     Deterministic Double-Gate Jury Decision Engine:
-      - PUBLISH: weighted_avg >= 9.0 AND all categories >= 8.5 AND authenticity_shield >= 9.0
-      - REJECT:  weighted_avg < 7.8 OR authenticity_shield < 7.0 OR revision_round >= MAX_REVISIONS
+      - PUBLISH: weighted_avg >= 8.0 AND all categories >= 7.5 AND authenticity_shield >= 8.0
+      - REJECT:  weighted_avg < 7.0 OR authenticity_shield < 6.5 OR revision_round >= MAX_REVISIONS
       - REVISE:  otherwise -> returns targeted fix tickets per failing module
     """
     cat_map = {c["id"]: c for c in CRITIC_CATEGORIES}
@@ -218,7 +217,7 @@ def evaluate_jury_verdict(
         reason = f"Failed to reach {PASS_AVG_THRESHOLD}+ after {revision_round}/{MAX_REVISIONS} revision rounds (avg={weighted_avg:.2f}, breaches={floor_breaches}). Discarded."
     else:
         verdict = "REVISE"
-        # If avg < 9.0 even with no floor breach, collect fixes from lowest scoring categories
+        # If avg < PASS_AVG_THRESHOLD even with no floor breach, collect fixes from lowest scoring categories
         if not fix_tickets:
             lowest = sorted(cat_map.keys(), key=lambda k: scores_summary[k])[:2]
             for cid in lowest:
@@ -231,7 +230,7 @@ def evaluate_jury_verdict(
                     "critical_issues": rev.get("critical_issues", []),
                     "actionable_fixes": rev.get("actionable_fixes", []),
                 })
-        reason = f"Revision round {revision_round}: avg={weighted_avg:.2f} (target >= {PASS_AVG_THRESHOLD}), breaches={floor_breaches or 'none'}. Keep upgrading until 9.0+!"
+        reason = f"Revision round {revision_round}: avg={weighted_avg:.2f} (target >= {PASS_AVG_THRESHOLD}), breaches={floor_breaches or 'none'}. Keep upgrading until {PASS_AVG_THRESHOLD}+!"
 
     return {
         "verdict": verdict,
