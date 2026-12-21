@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 import numpy as np
-import yaml
+import pytest
 
 from engine.audio.synthesizer import load_track_config
 from engine.audio.code_gen import (
@@ -119,15 +119,19 @@ def _verify_v6_rack_track(ty: Path, cfg: dict) -> None:
                 assert np.all(np.isfinite(ns["mix"]))
 
 
-def test_all_hud_code_blocks_execute_verbatim_in_snippet():
-    root = Path(__file__).resolve().parents[1]
-    presets_dir = root / "configs" / "presets"
-    track_yamls = sorted((root / "configs" / "tracks").glob("*.yaml"))
-    assert track_yamls, "No track YAML configs found under configs/tracks/"
+ROOT = Path(__file__).resolve().parents[1]
+TRACK_YAMLS = sorted((ROOT / "configs" / "tracks").glob("*.yaml"))
 
-    for ty in track_yamls:
-        cfg = load_track_config(ty, presets_dir)
-        if cfg.get("rack"):
-            _verify_v6_rack_track(ty, cfg)
-        else:
-            _verify_v5_legacy_track(ty, cfg)
+
+def test_track_configs_exist():
+    assert TRACK_YAMLS, "No track YAML configs found under configs/tracks/"
+
+
+# Her parça ayrı test: `-k 0x003` ile tek parça, ayrı süreçlerle paralel çalıştırılabilir.
+@pytest.mark.parametrize("ty", TRACK_YAMLS, ids=lambda p: p.stem)
+def test_all_hud_code_blocks_execute_verbatim_in_snippet(ty):
+    cfg = load_track_config(ty, ROOT / "configs" / "presets")
+    if cfg.get("rack"):
+        _verify_v6_rack_track(ty, cfg)
+    else:
+        _verify_v5_legacy_track(ty, cfg)

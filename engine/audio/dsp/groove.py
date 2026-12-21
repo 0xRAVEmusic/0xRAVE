@@ -60,17 +60,6 @@ def euclidean_pattern(pulses: int, steps: int = 16, rotation: int = 0) -> list[i
     return pattern
 
 
-def step_time_sec(
-    step_idx: int,
-    step_dur: float,
-    swing: float = 0.0,
-    humanize_ms: float = 0.0,
-    rng: np.random.Generator | None = None,
-) -> float:
-    """Legacy wrapper delegating to per-instrument micro-groove engine."""
-    return instrument_step_time_sec(step_idx, step_dur, "hats", swing=swing, humanize_ms=humanize_ms, rng=rng)
-
-
 def instrument_step_time_sec(
     step_idx: int,
     step_dur: float,

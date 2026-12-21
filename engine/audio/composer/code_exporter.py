@@ -8,7 +8,7 @@ Replaces the 1,349-line duplicated f-string mirror in `code_gen.py` for v6 Modul
   - Self-verifying `--verify` CLI asserts BOTH fresh-namespace AND sequential-REPL `np.allclose` parity!
 """
 import ast
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
 from ..dsp.groove import diatonic_scale_ratios, key_root_hz
 from .registry import SectionRenderContext, get_module

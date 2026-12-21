@@ -6,8 +6,9 @@
   - Per-Sample Numba TPT/SVF Sweeping HPF (ZERO block-64 zipper noise!)
 """
 import numpy as np
-from scipy.signal import butter, sosfilt, sosfiltfilt, lfilter, resample_poly
+from scipy.signal import butter, sosfilt, sosfiltfilt, lfilter
 from .kernels import zdf_diode_ladder_4p, svf_hpf_sweep_stereo
+from .resample import resample_poly
 
 
 def dc_block(sig: np.ndarray, cutoff_hz: float = 20.0, sr: int = 48000) -> np.ndarray:

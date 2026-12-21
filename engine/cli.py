@@ -23,7 +23,6 @@ from .jury import (
     PASS_AVG_THRESHOLD,
     MIN_CATEGORY_FLOOR,
     AUTHENTICITY_VETO_FLOOR,
-    MAX_REVISIONS,
     prepare_jury_packet,
     build_critic_prompt,
     evaluate_jury_verdict,

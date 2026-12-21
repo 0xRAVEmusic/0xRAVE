@@ -11,7 +11,7 @@ Compact Pattern Syntax (whitespace-separated tokens, `|` ignored as visual beat/
   - `7!`   : accented note (higher velocity + filter bite)
 """
 from dataclasses import dataclass
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import List, Sequence, Tuple
 import numpy as np
 
 

@@ -17,11 +17,12 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 import pyloudnorm as pyln
-from scipy.signal import resample_poly, butter, sosfiltfilt
+from scipy.signal import butter, sosfiltfilt
 from .dsp.filters import (
     mono_maker, dc_block, peaking_eq, high_shelf_eq,
-    stereo_widen_band, lr4_split_4band,
+    lr4_split_4band,
 )
+from .dsp.resample import resample_poly
 from .dsp.kernels import (
     compress_stereo_ballistic,
     soft_clip_knee_stereo,

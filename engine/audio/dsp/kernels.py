@@ -19,7 +19,8 @@ Implements hardware-parity per-sample nonlinear DSP compiled via LLVM:
 import math
 import numpy as np
 from numba import njit
-from scipy.signal import resample_poly, butter, sosfilt
+from scipy.signal import butter, sosfilt
+from .resample import resample_poly
 
 
 @njit(cache=True, fastmath=False)

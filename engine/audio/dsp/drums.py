@@ -7,23 +7,10 @@
   - synth_industrial_anvil & synth_industrial_tom & synth_perc_fm: 16-mode damped modal resonators with
     frequency-dependent decay tau(f), velocity-driven mallet excitation, and per-hit organic variation!
 """
-from pathlib import Path
 import numpy as np
-import soundfile as sf
-from scipy.signal import resample_poly
 from .filters import butter_filter, soft_clip, peaking_eq
 from .oscillators import polyblep_square, fm_metallic
 from .kernels import modal_resonator_bank
-
-
-def load_optional_sample(sample_path: Path | None, target_sr: int = 48000) -> np.ndarray | None:
-    if sample_path is None or not Path(sample_path).exists():
-        return None
-    data, sr = sf.read(str(sample_path), always_2d=True)
-    if sr != target_sr:
-        data = resample_poly(data, target_sr, sr, axis=0)
-    peak = np.max(np.abs(data)) + 1e-9
-    return (data / peak).astype(np.float64)
 
 
 def synth_kick(

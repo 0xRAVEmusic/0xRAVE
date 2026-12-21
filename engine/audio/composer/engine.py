@@ -11,12 +11,12 @@ import numpy as np
 import yaml
 
 from ..dsp.groove import build_scale_hz, key_root_hz
-from ..legacy_v5 import SR, TELEMETRY_FPS, _extract_telemetry
+from ..legacy_v5 import SR, _extract_telemetry
 from ..mastering import export_masters
 from ..qc import run_audio_qc
 from .code_exporter import build_rack_hud_events, export_rack_standalone_script
 from .mixer import mix_and_master_rack
-from .registry import RenderContext, SectionRenderContext, get_module
+from .registry import RenderContext, get_module
 from .timeline import build_timeline, format_chapters_from_timeline
 
 

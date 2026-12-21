@@ -5,7 +5,7 @@ Completely distinct from 0x001's 16th-note Berlin gallop bass & warehouse mono r
   - Follows the track's multi-bar chord root progression (E1 -> C2 -> A1 -> B1) in Drop 2!
   - Dual-band design: phase-locked mono sub fundamental (<125 Hz) + saturated mid-bass crunch (140-720 Hz)!
 """
-from typing import Any, Dict, List
+from typing import Any, Dict
 import numpy as np
 
 from ..composer.registry import ModuleOutput, RackModule, RenderContext, SectionRenderContext, register_module

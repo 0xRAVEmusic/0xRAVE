@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Tuple
 from ..audio.code_gen import build_verifiable_snippet, KICK_STYLE_DRIVE
 from ..audio.dsp.groove import key_root_hz, diatonic_scale_ratios
 
@@ -170,21 +170,6 @@ def _find_section_timestamps(out_dir: Path, bpm: float = 138.0) -> Tuple[str, st
         f"Non-monotonic section timestamps detected: d1={d1_ts}, br={br_ts}, d2={d2_ts}, fk={fk_ts}, clx={clx_ts}"
     )
     return d1_ts, br_ts, d2_ts, fk_ts, clx_ts
-
-
-def _extract_short_drop_snippet(out_dir: Path) -> str:
-    ev_p = Path(out_dir) / "code_events_short.json"
-    if ev_p.exists():
-        try:
-            data = json.loads(ev_p.read_text(encoding="utf-8"))
-            for ev in data.get("events", []):
-                if "layer_04" in ev.get("section", "").lower() or "drop" in ev.get("section", "").lower():
-                    blk = ev.get("code_block") or []
-                    if blk:
-                        return "\n".join(blk)
-        except Exception:
-            pass
-    return "acid = zdf_ladder(saw_b, (1220, 1931), q=7.0)\nmix = drums + iron + duck(sub+acid+lead, kick)"
 
 
 def generate_metadata_packet(

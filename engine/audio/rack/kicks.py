@@ -7,7 +7,7 @@ Completely distinct from 0x001's rounded Berlin sine kick:
 from typing import Any, Dict, List
 import numpy as np
 
-from ..composer.registry import ModuleOutput, RackModule, RenderContext, SectionRenderContext, get_module, register_module
+from ..composer.registry import ModuleOutput, RackModule, RenderContext, SectionRenderContext, register_module
 from ..dsp.filters import butter_filter, peaking_eq, soft_clip
 
 

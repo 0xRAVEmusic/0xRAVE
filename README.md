@@ -56,6 +56,7 @@ python 0xrave.py render configs/tracks/0x001_neon_protocol.yaml
 |---|---|---|---:|---|---|---|
 | `0x001` | **NEON PROTOCOL** | Berlin Dark Techno | 138 | F Phrygian (`43.65 Hz`) | [1080p60](https://www.youtube.com/watch?v=exlskznMCQU) · [Short](https://youtube.com/shorts/YpyFPypU-MM) | [`tracks/track_0x001_neon_protocol.py`](tracks/track_0x001_neon_protocol.py) |
 | `0x002` | **BRUTE FORCE** | Raw Gym Hardstyle | 152 | E Harmonic Minor (`41.20 Hz`) | [1080p60](https://www.youtube.com/watch?v=nK0H6Jxu3Ww) · [Short](https://youtube.com/shorts/j623YpLi8j0) | [`tracks/track_0x002_brute_force.py`](tracks/track_0x002_brute_force.py) |
+| `0x003` | **TURAN PULSE** | Steppe Ethno Rave | 124 | G Aeolian (`49.00 Hz`) | [1080p60](https://www.youtube.com/watch?v=Ys5DxD5PQ1E) · [Short](https://youtube.com/shorts/B98OQZO7Yvo) | [`tracks/track_0x003_turan_pulse.py`](tracks/track_0x003_turan_pulse.py) |
 
 ---
 
@@ -72,6 +73,7 @@ python 0xrave.py render configs/tracks/0x001_neon_protocol.yaml
 ## Provenance & Determinism
 
 - **"0% AI Audio"** means zero generative audio models, zero neural vocoders, and zero learned weights — every audio sample is deterministically computed from open mathematical DSP equations (`seed=2002`) with zero DAW post-processing.
+- The shared engine keeps evolving between releases, so check out a track's release commit to reproduce its published master bit-for-bit (`git checkout <commit>`): `0x001` → `809041b`, `0x002` → `aa56adf`, `0x003` → `d91c9bd`. Rendering an older track with the latest code gives a different master.
 - Verify deterministic reproduction and zero-sample integrity locally with `python -m pytest tests/ -q` and `python 0xrave.py render configs/tracks/0x001_neon_protocol.yaml --audio-only`.
 
 ---

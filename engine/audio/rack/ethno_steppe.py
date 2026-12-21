@@ -23,7 +23,7 @@ from ..composer.registry import (
     SectionRenderContext,
     register_module,
 )
-from ..dsp.filters import butter_filter, high_shelf_eq, mono_maker, peaking_eq, soft_clip
+from ..dsp.filters import butter_filter, mono_maker, peaking_eq, soft_clip
 from ..dsp.groove import instrument_step_time_sec
 
 

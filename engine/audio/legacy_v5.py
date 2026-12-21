@@ -20,8 +20,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 import numpy as np
 import yaml
-from scipy.signal import fftconvolve, resample_poly
+from scipy.signal import fftconvolve
 
+from .dsp.resample import resample_poly
 from .dsp.oscillators import polyblep_saw, polyblep_morph, supersaw_stereo, reese_bass_stereo
 from .dsp.filters import (
     butter_filter, soft_clip, resonant_lpf_curve, resonant_lpf_env,
@@ -269,7 +270,6 @@ def _extract_telemetry(
     edges = np.geomspace(35.0, 16000.0, 33)
     band_idx = [np.where((freqs >= edges[b]) & (freqs < edges[b + 1]))[0] for b in range(32)]
 
-    from scipy.signal import resample_poly as _rpoly
     fft_bands = np.zeros((n_frames, 32), dtype=np.float32)
     waveform = np.zeros((n_frames, 64), dtype=np.float32)
     live_peak_db = np.full(n_frames, -36.0, dtype=np.float32)
@@ -279,7 +279,7 @@ def _extract_telemetry(
     pk_win = int(0.40 * SR)
 
     # Compute 4x-oversampled True-Peak waveform ONCE on the full master (ZERO slice-edge Gibbs overshoot!)
-    master_up4 = _rpoly(master, 4, 1, axis=0)
+    master_up4 = resample_poly(master, 4, 1, axis=0)
     up4_abs = np.max(np.abs(master_up4), axis=1)
     global_tp_db = float(20.0 * np.log10(max(float(np.max(up4_abs)), 1e-6)))
 

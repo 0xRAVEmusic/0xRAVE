@@ -1,5 +1,5 @@
 import numpy as np
-from scipy.signal import resample_poly
+from .resample import resample_poly
 
 
 def _polyblep(t: np.ndarray, dt: np.ndarray) -> np.ndarray:

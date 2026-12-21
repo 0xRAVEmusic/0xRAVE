@@ -7,7 +7,7 @@ Every instrument/FX module in `engine/audio/rack/` is a small self-contained uni
   - `standalone_code()`                       -> real Python DSP function source exported to `tracks/track_0xNNN.py`
 """
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 import numpy as np
 
 
